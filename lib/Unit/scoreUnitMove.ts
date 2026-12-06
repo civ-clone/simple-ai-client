@@ -23,7 +23,7 @@ import {
 } from '@civ-clone/library-unit/Actions';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
-import { alliedCityAt } from '../Player/treaties';
+import { alliedCityAt, hasTreaty } from '../Player/treaties';
 import lookupActions from '@civ-clone/base-strategy-ai/lib/actionLookup';
 import strength from '@civ-clone/core-unit/strength';
 import attackOdds, { fightsInRounds, oddsWanted } from './attackOdds';
@@ -42,6 +42,21 @@ export const offersAlliedRepair = (lookup: {
 
 // Whether `unit` takes the repair on offer (`offersAlliedRepair`): only when it's damaged.
 export const takesAlliedRepair = (unit: Unit): boolean => unit.damage() > 0;
+
+// Whether a capture on `tile` would take a city of a player `player` has a treaty with.
+export const takesPartnersCity = (
+  dependencies: Dependencies,
+  player: Player,
+  tile: Tile
+): boolean => {
+  const city = dependencies.cityRegistry.getByTile(tile);
+
+  return (
+    city !== null &&
+    city.player() !== player &&
+    hasTreaty(dependencies, player, city.player())
+  );
+};
 
 export const scoreUnitMove = (
   dependencies: Dependencies,
@@ -71,6 +86,12 @@ export const scoreUnitMove = (
   // A computer player keeps its treaties (`breaksTreaty`), and doesn't walk onto a treaty partner's land
   //  (civ-clone/web-renderer#287) or try what a Senate would overrule.
   if (sneakAttack || sneakMove || abortMove || overruled) {
+    return -10;
+  }
+
+  // Nor does it take a treaty partner's city: Civ1 lets a unit aboard a ship take one with no treaty broken (civ1-unit's
+  //  `capture-city`, civ-clone/web-renderer#1619), so the capture isn't a sneak one there.
+  if (captureCity && takesPartnersCity(dependencies, player, tile)) {
     return -10;
   }
 

@@ -32,6 +32,7 @@ import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
 import scoreUnitMove, {
   offersAlliedRepair,
   takesAlliedRepair,
+  takesPartnersCity,
 } from './scoreUnitMove';
 import { alliedCityAt } from '../Player/treaties';
 import lookupActions from '@civ-clone/base-strategy-ai/lib/actionLookup';
@@ -93,6 +94,14 @@ export const actionToTake = (
     offersAlliedRepair(lookupActions([action])) &&
     alliedCityAt(dependencies, player, action.to()) !== null &&
     !takesAlliedRepair(action.unit())
+  ) {
+    return null;
+  }
+
+  // Nor a treaty partner's city, which Civ1 lets a unit aboard a ship take with no treaty broken (`scoreUnitMove`).
+  if (
+    lookupActions([action]).captureCity !== undefined &&
+    takesPartnersCity(dependencies, player, action.to())
   ) {
     return null;
   }
