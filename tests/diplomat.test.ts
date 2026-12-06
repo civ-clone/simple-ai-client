@@ -210,14 +210,18 @@ describe('Diplomats', (): void => {
       expect(diplomatMission(dependencies, player, offered)).to.undefined;
     });
 
-    it('should leave Civ2 to steal from a city already robbed, as its Spies may', (): void => {
-      const { dependencies, player, steal } = setUp({ rivalKnows: [Alphabet] });
+    it('should leave Civ2 to steal from a city already robbed, or with nothing new, as its rules decide', (): void => {
+      [{ robbed: true }, { rivalKnows: [Alphabet] }].forEach(
+        (options): void => {
+          const { dependencies, player, steal } = setUp(options);
 
-      dependencies.ruleRegistry.register(
-        new MissionChoice(new Effect((): undefined => undefined))
+          dependencies.ruleRegistry.register(
+            new MissionChoice(new Effect((): undefined => undefined))
+          );
+
+          expect(actionToTake(dependencies, player, [steal])).to.equal(steal);
+        }
       );
-
-      expect(actionToTake(dependencies, player, [steal])).to.equal(steal);
     });
   });
 });
