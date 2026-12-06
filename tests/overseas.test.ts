@@ -30,6 +30,7 @@ import { expect } from 'chai';
 import { ferryShipFor } from '../lib/City/explorerShip';
 import governmentRules from '@civ-clone/civ1-government/registerRules';
 import {
+  dropPassenger,
   INVADERS,
   invasionTargets,
   isFerrying,
@@ -229,6 +230,12 @@ describe('overseas (civ-clone/web-renderer#211, #374)', (): void => {
 
     expect(unload()).false;
     expect(game.transports.hasUnit(explorer)).true;
+
+    // Nor with cargo it knows nothing about: no plan, and no landmass it set out from.
+    dropPassenger(memory, explorer);
+    overseasStateFor(memory).origins.delete(explorer);
+
+    expect(unload()).false;
 
     // One square freed: it lands.
     game.units.unregister(guards[0]);

@@ -56,8 +56,11 @@ const goesAshore = (
     return land.some((neighbour: Tile): boolean => !origin.has(neighbour));
   }
 
-  return !land.some((neighbour: Tile): boolean =>
-    (memory.lastUnitMoves.get(unit) || []).includes(neighbour)
+  return (
+    land.length > 0 &&
+    !land.some((neighbour: Tile): boolean =>
+      (memory.lastUnitMoves.get(unit) || []).includes(neighbour)
+    )
   );
 };
 
