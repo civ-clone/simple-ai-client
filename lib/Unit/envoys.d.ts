@@ -33,6 +33,11 @@ export declare const robbed: (
   dependencies: Dependencies,
   city: City
 ) => boolean;
+export declare const findsSomethingToSteal: (
+  dependencies: Dependencies,
+  player: Player,
+  city: City
+) => boolean;
 export declare const routeScore: (
   dependencies: Dependencies,
   player: Player,
