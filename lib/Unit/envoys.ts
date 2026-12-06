@@ -18,6 +18,8 @@ import {
 } from '@civ-clone/base-diplomacy/lib/treatyLevel';
 import Action from '@civ-clone/core-unit/Action';
 import AdvanceStolen from '@civ-clone/base-unit-action-steal-technology/AdvanceStolen';
+import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
+import { stealableAdvances } from '@civ-clone/base-unit-action-steal-technology/lib/stealAdvance';
 import City from '@civ-clone/core-city/City';
 import Covert from '@civ-clone/base-unit-trait-covert/Covert';
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
@@ -133,6 +135,20 @@ export const robbed = (dependencies: Dependencies, city: City): boolean =>
         interaction instanceof AdvanceStolen &&
         (interaction as unknown as AdvanceStolen).city() === city
     );
+
+// Whether `player`'s Diplomat would take an advance from `city`: one not already robbed, whose owner knows an advance
+//  `player` doesn't. v474.05's `has_tech()` knows none of the Barbarians', and they steal nothing (civd `DIPLOMAT.C`
+//  `dip_menu`, civ-clone/web-renderer#972).
+export const findsSomethingToSteal = (
+  dependencies: Dependencies,
+  player: Player,
+  city: City
+): boolean =>
+  !robbed(dependencies, city) &&
+  !isBarbarian(player) &&
+  !isBarbarian(city.player()) &&
+  stealableAdvances(player, city.player(), dependencies.playerResearchRegistry)
+    .length > 0;
 
 // What a route from `home` to `city` is worth to a Caravan, as `ai_orders_caravan` (`ai.cpp:3122-3166`) scores it:
 //  both cities' base trade times the distance between them, over 24, halved for one of the player's own cities and

@@ -11,6 +11,7 @@ import {
   MeetWithLeader,
   Move,
   Overruled,
+  StealTechnology,
 } from '@civ-clone/library-unit/Actions';
 import Action from '@civ-clone/core-unit/Action';
 import Airlift from '@civ-clone/base-unit-action-airlift/Airlift';
@@ -32,18 +33,21 @@ import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
 import scoreUnitMove, {
   offersAlliedRepair,
   takesAlliedRepair,
+  takesPartnersCity,
 } from './scoreUnitMove';
-import { alliedCityAt } from '../Player/treaties';
+import { alliedCityAt, hasTreaty } from '../Player/treaties';
 import lookupActions from '@civ-clone/base-strategy-ai/lib/actionLookup';
 import shuffle from '../shuffle';
 import worthSabotaging from './sabotage';
+import { findsSomethingToSteal, missionsChosen } from './envoys';
 
 // Whether any step from where `unit` stands scores above nothing: a hut, an enemy, unknown tiles it could go on to, a
 //  tile it's heading towards, and so on. Without one, the greedy step would pick among steps worth nothing at random.
-// The actions on a tile the AI will take. A Diplomat walking into a city only steals: v474.05's computer players never
-//  sabotage, incite or subvert a city (Rome on 640K a Day, p353), or establish embassies, investigate cities or meet
-//  kings (civ-clone/web-renderer#58); where the rules choose its mission (Civ2's `MissionChoice`), `Envoys` sends it.
-//  Nor does it call off a move onto a partner's land, or take what a Senate overrules (civ-clone/web-renderer#287).
+// The actions on a tile the AI will take. A Diplomat walking into a city only steals, or sabotages where it can't
+//  (`diplomatMission`): v474.05's computer players never incite or subvert a city (Rome on 640K a Day, p353), or
+//  establish embassies, investigate cities or meet kings (civ-clone/web-renderer#58); where the rules choose its
+//  mission (Civ2's `MissionChoice`), `Envoys` sends it. Nor does it call off a move onto a partner's land, or take what
+//  a Senate overrules (civ-clone/web-renderer#287).
 export const actionsToTake = (actions: Action[]): Action[] =>
   actions.filter(
     (action: Action): boolean =>
@@ -74,6 +78,45 @@ export const actionsToTake = (actions: Action[]): Action[] =>
 export const breaksTreaty = (action: unknown): boolean =>
   typeof (action as { enemy?: unknown } | undefined)?.enemy === 'function';
 
+// A computer player's Diplomat at another player's city, where the rules don't choose its mission (Civ1): it steals,
+//  and where the city has been robbed, or it would find nothing, it sabotages the city instead (civd `DIPLOMAT.C`
+//  `dip_menu`, civ-clone/web-renderer#972). `null` at a treaty partner's city, which it leaves alone; `undefined`
+//  anywhere else, or where sabotage isn't offered.
+export const diplomatMission = (
+  dependencies: Dependencies,
+  player: Player,
+  actions: Action[]
+): Action | null | undefined => {
+  const sabotage = actions.find(
+    (action: Action): boolean => action.constructor === IndustrialSabotage
+  );
+
+  if (sabotage === undefined || missionsChosen(dependencies.ruleRegistry)) {
+    return undefined;
+  }
+
+  // A treaty partner's city is left alone: sabotage there breaks no treaty here, but a computer player keeps its
+  //  treaties (`breaksTreaty`), and v474.05's Diplomat steals from it only with the treaty broken first.
+  if (
+    hasTreaty(
+      dependencies,
+      player,
+      (sabotage as unknown as IndustrialSabotage).city().player()
+    )
+  ) {
+    return null;
+  }
+
+  const steal = actions.find(
+    (action: Action): boolean => action.constructor === StealTechnology
+  ) as unknown as StealTechnology | undefined;
+
+  return steal !== undefined &&
+    findsSomethingToSteal(dependencies, player, steal.city())
+    ? (steal as unknown as Action)
+    : sabotage;
+};
+
 // The action the AI takes on a tile, of `actions`, or none: the first it will take, unless that would break a peace
 //  treaty (`breaksTreaty`).
 export const actionToTake = (
@@ -81,9 +124,29 @@ export const actionToTake = (
   player: Player,
   actions: Action[]
 ): Action | null => {
+  const mission = diplomatMission(dependencies, player, actions);
+
+  if (mission !== undefined) {
+    return mission;
+  }
+
   const [action] = actionsToTake(actions);
 
   if (!action || breaksTreaty(action)) {
+    return null;
+  }
+
+  // Nor, in Civ1, a theft that would find nothing: the Diplomat would stay where it is, with its moves, and try it
+  //  again. (Civ2's Spies can steal from a city already robbed.)
+  if (
+    action.constructor === StealTechnology &&
+    !missionsChosen(dependencies.ruleRegistry) &&
+    !findsSomethingToSteal(
+      dependencies,
+      player,
+      (action as unknown as StealTechnology).city()
+    )
+  ) {
     return null;
   }
 
@@ -93,6 +156,14 @@ export const actionToTake = (
     offersAlliedRepair(lookupActions([action])) &&
     alliedCityAt(dependencies, player, action.to()) !== null &&
     !takesAlliedRepair(action.unit())
+  ) {
+    return null;
+  }
+
+  // Nor a treaty partner's city, which Civ1 lets a unit aboard a ship take with no treaty broken (`scoreUnitMove`).
+  if (
+    lookupActions([action]).captureCity !== undefined &&
+    takesPartnersCity(dependencies, player, action.to())
   ) {
     return null;
   }

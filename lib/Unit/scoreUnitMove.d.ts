@@ -9,6 +9,11 @@ export declare const offersAlliedRepair: (lookup: {
   [name: string]: unknown;
 }) => boolean;
 export declare const takesAlliedRepair: (unit: Unit) => boolean;
+export declare const takesPartnersCity: (
+  dependencies: Dependencies,
+  player: Player,
+  tile: Tile
+) => boolean;
 export declare const scoreUnitMove: (
   dependencies: Dependencies,
   player: Player,

@@ -1,4 +1,8 @@
-import { Overruled, SneakAttack } from '@civ-clone/library-unit/Actions';
+import {
+  CaptureCity,
+  Overruled,
+  SneakAttack,
+} from '@civ-clone/library-unit/Actions';
 import unitGame, { UnitGame } from './lib/unitGame';
 import Action from '@civ-clone/core-unit/Action';
 import Alliance from '@civ-clone/base-diplomacy-declaration-alliance/Alliance';
@@ -219,6 +223,49 @@ describe('allied repair (Civ2 M2d)', (): void => {
       ].includes(otherCity.tile());
 
       expect(listed).to.equal(targeted);
+    }
+  });
+});
+
+// civ-clone/web-renderer#1619: Civ1 lets a unit aboard a ship take a treaty partner's empty city with a plain
+//  `CaptureCity`, breaking nothing. A computer player keeps its treaties all the same.
+describe("a treaty partner's city", (): void => {
+  const score = (setup: Setup, unit: Unit, tile: Tile): number =>
+    scoreUnitMove(
+      setup.dependencies,
+      setup.player,
+      setup.dependencies.memoryRegistry.memoryFor(setup.player),
+      civ1Knowledge,
+      unit,
+      tile
+    );
+
+  it("isn't taken at peace, and is taken with no treaty", async (): Promise<void> => {
+    for (const [Declaration, taken] of [
+      [null, true],
+      [Peace, false],
+      [Ceasefire, false],
+    ] as [typeof Peace | null, boolean][]) {
+      const setup = await setUp(),
+        { dependencies, otherCity, player, treaty, warrior } = setup,
+        capture = new CaptureCity(
+          warrior.tile(),
+          otherCity.tile(),
+          warrior,
+          otherCity,
+          setup.game.rules
+        );
+
+      if (Declaration !== null) {
+        treaty(Declaration);
+      }
+
+      warrior.actions = () => [capture as unknown as Action];
+
+      expect(score(setup, warrior, otherCity.tile()) === -10).to.equal(!taken);
+      expect(
+        actionToTake(dependencies, player, [capture as unknown as Action])
+      ).to.equal(taken ? capture : null);
     }
   });
 });
