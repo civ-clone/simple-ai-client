@@ -10,7 +10,7 @@ export declare const diplomatMission: (
   dependencies: Dependencies,
   player: Player,
   actions: Action[]
-) => Action | undefined;
+) => Action | null | undefined;
 export declare const actionToTake: (
   dependencies: Dependencies,
   player: Player,

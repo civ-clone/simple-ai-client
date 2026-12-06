@@ -23,6 +23,8 @@ import {
   diplomatMission,
 } from '../lib/Unit/moveUnit';
 import Effect from '@civ-clone/core-rule/Effect';
+import Never from '@civ-clone/core-diplomacy/Expiries/Never';
+import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
 import MissionChoice from '@civ-clone/base-unit-agent/Rules/MissionChoice';
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
 import MemoryRegistry from '@civ-clone/base-strategy-ai/lib/MemoryRegistry';
@@ -75,10 +77,12 @@ describe('Diplomats', (): void => {
       robbed = false,
       rivalKnows = [Alphabet, Writing],
       barbarian = false,
+      atPeace = false,
     }: {
       robbed?: boolean;
       rivalKnows?: (typeof Alphabet)[];
       barbarian?: boolean;
+      atPeace?: boolean;
     } = {}) => {
       const ruleRegistry = new RuleRegistry(),
         advanceRegistry = new AdvanceRegistry(),
@@ -113,14 +117,22 @@ describe('Diplomats', (): void => {
       }
 
       const dependencies = {
-          interactionRegistry: { entries: () => interactions },
+          interactionRegistry: {
+            entries: () => interactions,
+            getByPlayers: () =>
+              atPeace
+                ? [new Peace(player, rival, new Never(), ruleRegistry)]
+                : [],
+          },
           playerResearchRegistry,
           ruleRegistry,
         } as unknown as Dependencies,
         steal = Object.assign(Object.create(StealTechnology.prototype), {
           _city: city,
         }) as Action,
-        sabotage = Object.create(IndustrialSabotage.prototype) as Action,
+        sabotage = Object.assign(Object.create(IndustrialSabotage.prototype), {
+          _city: city,
+        }) as Action,
         // Offered as civ1-unit offers them: Steal Technology only against a city not already robbed.
         offered = robbed ? [sabotage] : [steal, sabotage];
 
@@ -155,6 +167,25 @@ describe('Diplomats', (): void => {
       });
 
       expect(actionToTake(dependencies, player, offered)).to.equal(sabotage);
+    });
+
+    // At peace civ1-unit offers the theft only as SneakStealTechnology, but sabotage as it is.
+    it("should leave a treaty partner's city alone, robbed or not", (): void => {
+      [false, true].forEach((robbed: boolean): void => {
+        const { dependencies, player, sabotage } = setUp({
+            atPeace: true,
+            robbed,
+          }),
+          sneakSteal = Object.create(SneakStealTechnology.prototype) as Action;
+
+        expect(
+          actionToTake(
+            dependencies,
+            player,
+            robbed ? [sabotage] : [sneakSteal, sabotage]
+          )
+        ).to.null;
+      });
     });
 
     it('should take no theft that would find nothing, with sabotage not offered', (): void => {

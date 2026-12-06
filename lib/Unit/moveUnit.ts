@@ -35,7 +35,7 @@ import scoreUnitMove, {
   takesAlliedRepair,
   takesPartnersCity,
 } from './scoreUnitMove';
-import { alliedCityAt } from '../Player/treaties';
+import { alliedCityAt, hasTreaty } from '../Player/treaties';
 import lookupActions from '@civ-clone/base-strategy-ai/lib/actionLookup';
 import shuffle from '../shuffle';
 import worthSabotaging from './sabotage';
@@ -80,19 +80,31 @@ export const breaksTreaty = (action: unknown): boolean =>
 
 // A computer player's Diplomat at another player's city, where the rules don't choose its mission (Civ1): it steals,
 //  and where the city has been robbed, or it would find nothing, it sabotages the city instead (civd `DIPLOMAT.C`
-//  `dip_menu`, civ-clone/web-renderer#972). `undefined` anywhere else, sabotage not being offered, or only in the form
-//  that breaks a treaty.
+//  `dip_menu`, civ-clone/web-renderer#972). `null` at a treaty partner's city, which it leaves alone; `undefined`
+//  anywhere else, or where sabotage isn't offered.
 export const diplomatMission = (
   dependencies: Dependencies,
   player: Player,
   actions: Action[]
-): Action | undefined => {
+): Action | null | undefined => {
   const sabotage = actions.find(
     (action: Action): boolean => action.constructor === IndustrialSabotage
   );
 
   if (sabotage === undefined || missionsChosen(dependencies.ruleRegistry)) {
     return undefined;
+  }
+
+  // A treaty partner's city is left alone: sabotage there breaks no treaty here, but a computer player keeps its
+  //  treaties (`breaksTreaty`), and v474.05's Diplomat steals from it only with the treaty broken first.
+  if (
+    hasTreaty(
+      dependencies,
+      player,
+      (sabotage as unknown as IndustrialSabotage).city().player()
+    )
+  ) {
+    return null;
   }
 
   const steal = actions.find(
@@ -124,9 +136,11 @@ export const actionToTake = (
     return null;
   }
 
-  // Nor a theft that would find nothing: the Diplomat would stay where it is, with its moves, and try it again.
+  // Nor, in Civ1, a theft that would find nothing: the Diplomat would stay where it is, with its moves, and try it
+  //  again. (Civ2's Spies can steal from a city already robbed.)
   if (
     action.constructor === StealTechnology &&
+    !missionsChosen(dependencies.ruleRegistry) &&
     !findsSomethingToSteal(
       dependencies,
       player,
