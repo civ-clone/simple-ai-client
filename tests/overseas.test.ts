@@ -30,6 +30,7 @@ import { expect } from 'chai';
 import { ferryShipFor } from '../lib/City/explorerShip';
 import governmentRules from '@civ-clone/civ1-government/registerRules';
 import {
+  dropPassenger,
   INVADERS,
   invasionTargets,
   isFerrying,
@@ -187,6 +188,59 @@ describe('overseas (civ-clone/web-renderer#211, #374)', (): void => {
     expect(unloadAt(4)).false;
     expect(unloadAt(5)).true;
     expect(overseasStateFor(memory).passengers.has(explorer)).false;
+  });
+
+  it("doesn't unload where every landing beside its target is another player's (civ-clone/web-renderer#1606)", async (): Promise<void> => {
+    const { dependencies, game, memory, player, trireme, world } =
+        await setUp(),
+      rival = new Player(game.rules),
+      explorer = new Warrior(null, player, world.get(3, 2), game.rules),
+      ship = trireme(5, 2) as Unit & { stow(unit: Unit): boolean },
+      unload = () => {
+        ship.moves().set(1);
+        ship.setActive(true);
+
+        return unloadTransport(
+          dependencies,
+          memory,
+          ship,
+          ship.tile(),
+          ship.actions().find((action) => action instanceof Unload) as
+            | Unload
+            | undefined
+        );
+      };
+
+    planPassenger(dependencies, player, memory, explorer, 'explorer', [
+      world.get(7, 2),
+    ]);
+    ship.stow(explorer);
+    overseasStateFor(memory).origins.set(explorer, new Set([world.get(3, 2)]));
+
+    game.playerWorlds.register(new PlayerWorld(rival, world));
+
+    // The three squares of the target's island beside the ship: a rival's units on two, its empty city on the third.
+    const guards = [world.get(6, 1), world.get(6, 3)].map(
+        (tile) => new Warrior(null, rival, tile, game.rules)
+      ),
+      city = new City(rival, world.get(6, 2), '', game.rules, game.workedTiles);
+
+    game.units.register(...guards);
+    game.cities.register(city);
+
+    expect(unload()).false;
+    expect(game.transports.hasUnit(explorer)).true;
+
+    // Nor with cargo it knows nothing about: no plan, and no landmass it set out from.
+    dropPassenger(memory, explorer);
+    overseasStateFor(memory).origins.delete(explorer);
+
+    expect(unload()).false;
+
+    // One square freed: it lands.
+    game.units.unregister(guards[0]);
+
+    expect(unload()).true;
   });
 
   it('unloads a transport once a turn, and keeps it in port for the turn while its cargo is aboard', async (): Promise<void> => {

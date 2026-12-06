@@ -12,6 +12,21 @@ import Unit from '@civ-clone/core-unit/Unit';
 import { continentOf } from '../City/explorers';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
 
+// Whether `unit` could land on `tile`: no other player's units or city there. Civ1 refuses a land unit on a ship any
+//  step onto another player's units, and an empty rival city is taken rather than landed in
+//  (civ-clone/web-renderer#1606). A coast held all along is no landing, so the ship sails on rather than unloading its
+//  cargo there turn after turn.
+const free = (dependencies: Dependencies, unit: Unit, tile: Tile): boolean => {
+  const city = dependencies.cityRegistry.getByTile(tile);
+
+  return (
+    (city === null || city.player() === unit.player()) &&
+    dependencies.unitRegistry
+      .getByTile(tile)
+      .every((other: Unit): boolean => other.player() === unit.player())
+  );
+};
+
 // Whether `unit`, aboard a transport on `tile`, should go ashore here.
 const goesAshore = (
   dependencies: Dependencies,
@@ -21,7 +36,10 @@ const goesAshore = (
 ): boolean => {
   const land = tile
       .getNeighbours()
-      .filter((neighbour: Tile): boolean => neighbour.isLand()),
+      .filter(
+        (neighbour: Tile): boolean =>
+          neighbour.isLand() && free(dependencies, unit, neighbour)
+      ),
     passenger = overseasStateFor(memory).passengers.get(unit),
     origin = originOf(memory, unit);
 
@@ -38,8 +56,11 @@ const goesAshore = (
     return land.some((neighbour: Tile): boolean => !origin.has(neighbour));
   }
 
-  return !land.some((neighbour: Tile): boolean =>
-    (memory.lastUnitMoves.get(unit) || []).includes(neighbour)
+  return (
+    land.length > 0 &&
+    !land.some((neighbour: Tile): boolean =>
+      (memory.lastUnitMoves.get(unit) || []).includes(neighbour)
+    )
   );
 };
 
