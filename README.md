@@ -176,6 +176,11 @@ with this package's move executor (`travelToPathEnd`).
 Each player's working memory is looked up by player in `MemoryRegistry`. It holds the player's targets, unit paths and
 recent moves, and the cities its last turn left in disorder.
 
+A computer player attacks the cities it knows of: those it has seen, and those a `KnowsCity` rule
+(`Rules/Player/KnowsCity`) says it knows of unseen (`lib/Player/knownCities`). The package registers Civ1's
+(`Rules/Player/knows-city`): a person's cities, once the turn times the level (0, Chieftain, to 4, Emperor) is over
+200, so from turn 201 on Warlord, 51 on Emperor, and never on Chieftain.
+
 The unit strategies share one context per action (`unitTurnContextFor`), so a unit's actions are read once per turn,
 however many strategies look at it.
 

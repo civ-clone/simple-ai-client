@@ -1,0 +1,50 @@
+import {
+  ClientRegistry,
+  instance as clientRegistryInstance,
+} from '@civ-clone/core-client/ClientRegistry';
+import {
+  GameDifficultyRegistry,
+  instance as gameDifficultyRegistryInstance,
+} from '@civ-clone/core-difficulty/GameDifficultyRegistry';
+import {
+  Turn,
+  instance as turnInstance,
+} from '@civ-clone/core-turn-based-game/Turn';
+import City from '@civ-clone/core-city/City';
+import Criterion from '@civ-clone/core-rule/Criterion';
+import Effect from '@civ-clone/core-rule/Effect';
+import KnowsCity from './KnowsCity';
+import Player from '@civ-clone/core-player/Player';
+import isHuman from '@civ-clone/civ1-difficulty/isHuman';
+import { levelOf } from '@civ-clone/civ1-difficulty/level';
+
+// When the turn times the level passes this, the computer players know where a person's cities are.
+export const UNSEEN_CITIES_KNOWN_AFTER = 200;
+
+// Civ1: a computer player counts a person's city it has never seen among its targets once the turn times the level
+//  (0, Chieftain, to 4, Emperor) is over 200: from turn 201 on Warlord, 101 on Prince, 67 on King and 51 on Emperor,
+//  and never on Chieftain (civd `UNITAI.C`, the cities added with `add_target`; civ-clone/web-renderer#174).
+export const getRules: (
+  turn?: Turn,
+  gameDifficultyRegistry?: GameDifficultyRegistry,
+  clientRegistry?: ClientRegistry
+) => KnowsCity[] = (
+  turn: Turn = turnInstance,
+  gameDifficultyRegistry: GameDifficultyRegistry = gameDifficultyRegistryInstance,
+  clientRegistry: ClientRegistry = clientRegistryInstance
+): KnowsCity[] => [
+  new KnowsCity(
+    'simple-ai-client:player/knows-city/person',
+    new Criterion(
+      (): boolean =>
+        turn.value() * levelOf(gameDifficultyRegistry) >
+        UNSEEN_CITIES_KNOWN_AFTER
+    ),
+    new Criterion((player: Player, city: City): boolean =>
+      isHuman(city.player(), clientRegistry)
+    ),
+    new Effect((): boolean => true)
+  ),
+];
+
+export default getRules;
