@@ -200,12 +200,8 @@ export const getSpacedRules: (...registries: Registries) => SettlesHere[] = (
     new SettlesHere(
       CROWDS_PERSON_SPACED_RULE,
       ...criteria,
-      // The site first, the cheaper to ask: no city is looked up for it.
-      new Criterion(
-        (player: Player, tile: Tile): boolean =>
-          isCitySiteTerrain(terrainFeatureRegistry, tile) &&
-          bareSiteScore(tile, player, ruleRegistry) >=
-            citySiteThreshold(tile) * CROWDING_SITE_SCORE
+      new Criterion((player: Player, tile: Tile): boolean =>
+        isCitySiteTerrain(terrainFeatureRegistry, tile)
       ),
       new Criterion((player: Player, tile: Tile): boolean => {
         let crowded = false;
@@ -230,6 +226,12 @@ export const getSpacedRules: (...registries: Registries) => SettlesHere[] = (
 
         return crowded;
       }),
+      // The land last, the dearest to ask: only of a site that is up against a person's city.
+      new Criterion(
+        (player: Player, tile: Tile): boolean =>
+          bareSiteScore(tile, player, ruleRegistry) >=
+          citySiteThreshold(tile) * CROWDING_SITE_SCORE
+      ),
       new Effect((): boolean => true)
     ),
   ];
