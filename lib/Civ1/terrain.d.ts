@@ -15,6 +15,11 @@ export declare const isCitySiteTerrain: (
   tile: Tile
 ) => boolean;
 export declare const siteScore: (tile: Tile, player: Player) => number;
+export declare const bareSiteScore: (
+  tile: Tile,
+  player: Player,
+  ruleRegistry: Dependencies['ruleRegistry']
+) => number;
 export declare const shouldBuildCity: (
   dependencies: Dependencies,
   player: Player,

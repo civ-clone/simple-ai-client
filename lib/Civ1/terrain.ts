@@ -215,6 +215,27 @@ export const siteScore = (tile: Tile, player: Player): number =>
     0
   );
 
+// The same of the land alone, as the world was made: each square's terrain and what it has by nature, with nothing a
+//  player has built on it. Not kept, as `siteScore`'s is: for the few sites asked about this way.
+export const bareSiteScore = (
+  tile: Tile,
+  player: Player,
+  ruleRegistry: Dependencies['ruleRegistry']
+): number =>
+  surroundingArea(tile, 2).reduce(
+    (total: number, near: Tile): number =>
+      total +
+      // A square of its own in the same place: improvements, and a city, are kept by the square they are on.
+      new Tile(
+        near.x(),
+        near.y(),
+        near.terrain(),
+        near.map(),
+        ruleRegistry
+      ).score(player, citySiteWeights),
+    0
+  );
+
 export const shouldBuildCity = (
   dependencies: Dependencies,
   player: Player,

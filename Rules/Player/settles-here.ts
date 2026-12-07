@@ -1,5 +1,6 @@
 import {
   CITY_SPACING,
+  bareSiteScore,
   citySiteThreshold,
   isCitySiteTerrain,
   siteScore,
@@ -74,14 +75,14 @@ const shared = (
 ) => {
   // A player with no research of its own to count, as the barbarians, is behind nobody.
   const advances = (player: Player): number | null => {
-    try {
-      return advanceCount(
-        playerResearchRegistry.getByPlayer(player),
-        ruleRegistry
-      );
-    } catch (error) {
-      return null;
-    }
+    const [research, ...others] = playerResearchRegistry.getBy(
+      'player',
+      player
+    );
+
+    return research === undefined || others.length > 0
+      ? null
+      : advanceCount(research, ruleRegistry);
   };
 
   return {
@@ -118,7 +119,7 @@ const shared = (
  *
  * As v474.05 has it: the nearest city, as Civ1 measures (`civ1Distance`), is such a person's and 2 or more away, and
  *  the closer it is the better the site has to be (`crowdingSiteScore`). Where two cities are as near, both are such
- *  a person's. The advances are counted as the research costs count them (`advanceCount`). The computer players here
+ *  a person's (v474.05 takes the first it finds). The advances are counted as the research costs count them (`advanceCount`). The computer players here
  *  don't weigh sites as Civ1's do, so its scores are read against our threshold, not taken as they are.
  */
 export const getRules: (...registries: Registries) => SettlesHere[] = (
@@ -140,12 +141,8 @@ export const getRules: (...registries: Registries) => SettlesHere[] = (
     new SettlesHere(
       CROWDS_PERSON_RULE,
       ...criteria,
-      // The least any such site scores first, the cheaper to ask: no city is looked up for it.
-      new Criterion(
-        (player: Player, tile: Tile): boolean =>
-          isCitySiteTerrain(terrainFeatureRegistry, tile) &&
-          siteScore(tile, player) >=
-            citySiteThreshold(tile) * CROWDING_SITE_SCORE
+      new Criterion((player: Player, tile: Tile): boolean =>
+        isCitySiteTerrain(terrainFeatureRegistry, tile)
       ),
       new Criterion((player: Player, tile: Tile): boolean => {
         let nearest: City[] = [],
@@ -169,7 +166,9 @@ export const getRules: (...registries: Registries) => SettlesHere[] = (
           distance > 1 &&
           nearest.length > 0 &&
           nearest.every((city: City): boolean => crowds(player, city)) &&
-          siteScore(tile, player) >=
+          // The land as the world was made, as v474.05 reads it here (`help_probe(2, x + 80, y + 50)`): what the
+          //  person has built round their city makes it no better a site.
+          bareSiteScore(tile, player, ruleRegistry) >=
             citySiteThreshold(tile) * crowdingSiteScore(distance)
         );
       }),

@@ -14,7 +14,14 @@ import Player from '@civ-clone/core-player/Player';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import { CROWDING_SITE_SCORE } from '../Rules/Player/settles-here';
-import { citySiteThreshold, siteScore } from '../lib/Civ1/terrain';
+import {
+  bareSiteScore,
+  citySiteThreshold,
+  siteScore,
+} from '../lib/Civ1/terrain';
+import { Irrigation, Road } from '@civ-clone/civ1-world/TileImprovements';
+import { Roman } from '@civ-clone/civ1-civilization/Civilizations';
+import Tile from '@civ-clone/core-world/Tile';
 import civ1Knowledge from '../lib/Civ1/knowledge';
 import SettlesHere from '../Rules/Player/SettlesHere';
 import { Settlers } from '@civ-clone/civ1-unit/Units';
@@ -113,16 +120,35 @@ const setupWith = async (
 
       return done.includes('FoundCity');
     },
+    // The same, with the city founded: named for a civilization of its own.
+    foundsAt = async (x: number, y: number): Promise<boolean> => {
+      player.setCivilization(new Roman());
+      addUnit(Settlers, x, y);
+
+      await takeTurns(1);
+
+      return game.cities.getByTile(world.get(x, y))?.player() === player;
+    },
     theirs = cityAt(other, 7, 4);
 
-  return { cityAt, game, player, settlersAt, site, soughtSite, theirs };
+  return {
+    cityAt,
+    foundsAt,
+    game,
+    player,
+    settlersAt,
+    site,
+    soughtSite,
+    theirs,
+  };
 };
 
 type Options = Parameters<typeof setupWith>[2];
 
 // As v474.05 has it, and keeping to the computer players' spacing, as a rule set may have it instead.
+//  The original's on Rivers unless told otherwise: land good enough to settle 2 away, whatever resources it has.
 const original = (Level: typeof Difficulty, options?: Options) =>
-    setupWith(settlesHere, Level, options),
+    setupWith(settlesHere, Level, { map: '135R', ...options }),
   setup = (Level: typeof Difficulty, options?: Options) =>
     setupWith(getSpacedRules, Level, options);
 
@@ -143,7 +169,7 @@ describe("Settlers up against a person's cities, as in the original (civ-clone/w
   });
 
   it('founds a city 2 or more from the city of a person who knows more, on a site good enough for how near it is', async (): Promise<void> => {
-    const { player, site, theirs } = await original(Emperor),
+    const { game, player, site, theirs } = await original(Emperor),
       map = theirs.tile().map(),
       // What the rule should say of (x, y), from the site's score and how far the person's city is.
       expected = (x: number, y: number): boolean => {
@@ -152,7 +178,7 @@ describe("Settlers up against a person's cities, as in the original (civ-clone/w
 
         return (
           distance > 1 &&
-          siteScore(tile, player) >=
+          bareSiteScore(tile, player, game.rules) >=
             citySiteThreshold(tile) * crowdingSiteScore(distance)
         );
       },
@@ -171,22 +197,64 @@ describe("Settlers up against a person's cities, as in the original (civ-clone/w
     expect(squares.map(([x, y]) => site(x, y))).eql(
       squares.map(([x, y]) => expected(x, y))
     );
-    // Never beside it, however good the site; and all Grassland is good enough from 4 away.
-    expect([site(8, 4), site(8, 5)]).eql([false, false]);
-    expect(site(11, 4)).true;
+    // Never beside it, however good the site; and Rivers are good enough from 2 away.
+    expect(
+      bareSiteScore(map.get(9, 4), player, game.rules) >=
+        citySiteThreshold(map.get(9, 4)) * crowdingSiteScore(2)
+    ).true;
+    expect([site(8, 4), site(8, 5), site(9, 4), site(9, 5)]).eql([
+      false,
+      false,
+      true,
+      true,
+    ]);
   });
 
-  it('founds it 2 away where the site is good enough, through a whole turn', async (): Promise<void> => {
-    const { player, settlersAt, site, theirs } = await original(Emperor),
-      tile = theirs.tile().map().get(9, 4);
+  it('asks more than Grassland has 2 or 3 away', async (): Promise<void> => {
+    const { game, player, site, theirs } = await original(Emperor, {
+        map: '135G',
+      }),
+      map = theirs.tile().map(),
+      enough = (x: number, y: number): boolean =>
+        bareSiteScore(map.get(x, y), player, game.rules) >=
+        citySiteThreshold(map.get(x, y)) *
+          crowdingSiteScore(civ1Distance(map.get(x, y), theirs.tile()));
 
-    expect(await settlersAt(9, 4)).equal(
-      siteScore(tile, player) >= citySiteThreshold(tile) * crowdingSiteScore(2)
+    expect([9, 10, 11, 12].map((x) => site(x, 4))).eql(
+      [9, 10, 11, 12].map((x) => enough(x, 4))
     );
-    expect(site(9, 4)).equal(
-      siteScore(tile, player) >= citySiteThreshold(tile) * crowdingSiteScore(2)
-    );
-    expect(await settlersAt(11, 4)).true;
+    // Grassland with a Shield on every square would still fall short 2 away.
+    expect(site(9, 4)).false;
+  });
+
+  it('reads the land as the world was made, not what the person has built on it', async (): Promise<void> => {
+    const { game, player, site, theirs } = await original(Emperor, {
+        map: '135G',
+      }),
+      map = theirs.tile().map(),
+      tile = map.get(9, 4),
+      before = bareSiteScore(tile, player, game.rules);
+
+    tile
+      .getSurroundingArea(2)
+      .entries()
+      .forEach((near: Tile): void => {
+        game.tileImprovements.register(new Irrigation(near), new Road(near));
+        near.clearYieldCache(player);
+      });
+
+    expect(siteScore(tile, player)).above(before);
+    expect(bareSiteScore(tile, player, game.rules)).equal(before);
+    expect(site(9, 4)).false;
+  });
+
+  it("founds it 2 away, inside the squares the person's city works, through a whole turn", async (): Promise<void> => {
+    const { foundsAt, settlersAt } = await original(Emperor);
+
+    expect(await settlersAt(8, 4)).false;
+    expect(await settlersAt(9, 4)).true;
+    // And the city is founded, for real.
+    expect(await foundsAt(9, 4)).true;
   });
 
   it('goes by the nearest city alone', async (): Promise<void> => {
