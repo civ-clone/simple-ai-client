@@ -1,5 +1,6 @@
 // Generic: a worker founds a city, irrigates, mines or builds a road where it stands, or else claims the nearest good
 //  city site it can reach and sets off along a path to it. Either way the move executor runs next.
+import SettlesHere from '../../Rules/Player/SettlesHere';
 import { ActionLookup } from '@civ-clone/base-strategy-ai/lib/actionLookup';
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
 import Knowledge from '@civ-clone/base-strategy-ai/lib/Knowledge';
@@ -115,7 +116,14 @@ export const settlerWork = (
     target
   );
 
-  if (foundCity && knowledge.shouldBuildCity(dependencies, player, tile)) {
+  if (
+    foundCity &&
+    (knowledge.shouldBuildCity(dependencies, player, tile) ||
+      // Or a square the rule set has them settle though they'd never set out for it (`SettlesHere`).
+      dependencies.ruleRegistry
+        .process(SettlesHere, player, tile)
+        .some((settles: boolean): boolean => settles))
+  ) {
     unit.action(foundCity);
   } else if (
     buildIrrigation &&

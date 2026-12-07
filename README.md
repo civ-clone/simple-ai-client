@@ -181,6 +181,11 @@ A computer player attacks the cities it knows of: those it has seen, and those a
 (`Rules/Player/knows-city`): a person's cities, once the turns played times the level (0, Chieftain, to 4, Emperor)
 is over 200, so from turn 202 on Warlord, 52 on Emperor, and never on Chieftain.
 
+Its Settlers found a city on a site they went looking for, none nearer than 5 squares to another city, or on the
+square they stand on when a `SettlesHere` rule (`Rules/Player/SettlesHere`) says so. Civ1's
+(`Rules/Player/settles-here`): above Chieftain, up against the city of a person who knows more advances than their
+player does, on a site scoring an eighth more, 4 squares away.
+
 The unit strategies share one context per action (`unitTurnContextFor`), so a unit's actions are read once per turn,
 however many strategies look at it.
 
