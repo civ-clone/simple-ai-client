@@ -582,7 +582,8 @@ export const nuclearTarget = (
     bestScore = -1;
 
   // The registry's entries include destroyed cities; `getByTile` and `getByPlayer` don't.
-  // Only cities the player has seen (its world), as the target board's are.
+  // Only cities the player has seen (its world): one a rule set has it know of unseen (`knowsCity`) may be on the
+  //  target board, but nuclear weapons and paratroopers go only where it has looked.
   const known = dependencies.playerWorldRegistry.getByPlayer(player);
 
   liveCities(dependencies)

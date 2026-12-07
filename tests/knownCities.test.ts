@@ -2,6 +2,7 @@ import {
   Chieftain,
   Emperor,
   King,
+  Prince,
   Warlord,
 } from '@civ-clone/civ1-difficulty/Difficulties';
 import AIClient from '@civ-clone/core-ai-client/AIClient';
@@ -89,13 +90,15 @@ const at = (tiles: Tile[]): string[] =>
 describe("a person's unseen cities (civ-clone/web-renderer#174)", (): void => {
   (
     [
-      // Turn × level must pass 200.
-      [Warlord, 200, false],
-      [Warlord, 201, true],
-      [King, 66, false],
-      [King, 67, true],
-      [Emperor, 50, false],
-      [Emperor, 51, true],
+      // The turns played, one less than the turn, times the level must pass 200.
+      [Prince, 101, false],
+      [Prince, 102, true],
+      [Warlord, 201, false],
+      [Warlord, 202, true],
+      [King, 67, false],
+      [King, 68, true],
+      [Emperor, 51, false],
+      [Emperor, 52, true],
       // Never on Chieftain.
       [Chieftain, 500, false],
     ] as [typeof Difficulty, number, boolean][]
@@ -124,7 +127,7 @@ describe("a person's unseen cities (civ-clone/web-renderer#174)", (): void => {
   );
 
   it("aren't targets while the computer player is at peace with the person", async (): Promise<void> => {
-    const { dependencies, game, player, unseen } = await setup(Emperor, 51),
+    const { dependencies, game, player, unseen } = await setup(Emperor, 52),
       memory = createMemory();
 
     game.interactions.register(
@@ -141,7 +144,7 @@ describe("a person's unseen cities (civ-clone/web-renderer#174)", (): void => {
   it('are marched on, across squares the computer player has never seen', async (): Promise<void> => {
     const { addUnit, dependencies, player, seen, unseen } = await setup(
         Emperor,
-        51
+        52
       ),
       memory = createMemory(),
       unit = addUnit(Warrior, 0, 1);
@@ -160,7 +163,7 @@ describe("a person's unseen cities (civ-clone/web-renderer#174)", (): void => {
   });
 
   it("aren't added again to the board a loaded game saved part way through the turn", async (): Promise<void> => {
-    const { dependencies, player } = await setup(Emperor, 51),
+    const { dependencies, player } = await setup(Emperor, 52),
       memory = createMemory();
 
     surveyTargets(dependencies, player, memory, civ1Knowledge);

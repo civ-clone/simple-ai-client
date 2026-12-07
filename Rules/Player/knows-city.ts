@@ -18,12 +18,13 @@ import Player from '@civ-clone/core-player/Player';
 import isHuman from '@civ-clone/civ1-difficulty/isHuman';
 import { levelOf } from '@civ-clone/civ1-difficulty/level';
 
-// When the turn times the level passes this, the computer players know where a person's cities are.
+// When the turns played times the level passes this, the computer players know where a person's cities are.
 export const UNSEEN_CITIES_KNOWN_AFTER = 200;
 
-// Civ1: a computer player counts a person's city it has never seen among its targets once the turn times the level
-//  (0, Chieftain, to 4, Emperor) is over 200: from turn 201 on Warlord, 101 on Prince, 67 on King and 51 on Emperor,
-//  and never on Chieftain (civd `UNITAI.C`, the cities added with `add_target`; civ-clone/web-renderer#174).
+// Civ1: a computer player counts a person's city it has never seen among its targets once the turns played times the
+//  level (0, Chieftain, to 4, Emperor) is over 200: from turn 202 on Warlord, 102 on Prince, 68 on King and 52 on
+//  Emperor, and never on Chieftain (civd `UNITAI.C`, the cities added with `add_target`; civ-clone/web-renderer#174).
+//  Civ1 counts its turns from 0 (`turn_tick`), so its count is one less than the game's turn.
 export const getRules: (
   turn?: Turn,
   gameDifficultyRegistry?: GameDifficultyRegistry,
@@ -37,7 +38,7 @@ export const getRules: (
     'simple-ai-client:player/knows-city/person',
     new Criterion(
       (): boolean =>
-        turn.value() * levelOf(gameDifficultyRegistry) >
+        (turn.value() - 1) * levelOf(gameDifficultyRegistry) >
         UNSEEN_CITIES_KNOWN_AFTER
     ),
     new Criterion((player: Player, city: City): boolean =>
