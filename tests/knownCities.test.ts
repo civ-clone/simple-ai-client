@@ -1,0 +1,186 @@
+import {
+  Chieftain,
+  Emperor,
+  King,
+  Prince,
+  Warlord,
+} from '@civ-clone/civ1-difficulty/Difficulties';
+import AIClient from '@civ-clone/core-ai-client/AIClient';
+import City from '@civ-clone/core-city/City';
+import Client from '@civ-clone/core-client/Client';
+import { Despotism } from '@civ-clone/civ1-government/Governments';
+import Difficulty from '@civ-clone/core-difficulty/Difficulty';
+import { Warrior } from '@civ-clone/civ1-unit/Units';
+import Never from '@civ-clone/core-diplomacy/Expiries/Never';
+import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
+import Player from '@civ-clone/core-player/Player';
+import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
+import Tile from '@civ-clone/core-world/Tile';
+import civ1Knowledge from '../lib/Civ1/knowledge';
+import { createMemory } from '@civ-clone/base-strategy-ai/lib/Memory';
+import { attackEnemyCity } from '../lib/Unit/assignMission';
+import { expect } from 'chai';
+import { knownEnemyCities } from '../lib/Player/rivals';
+import knowsCity from '../Rules/Player/knows-city';
+import surveyTargets from '../lib/Turn/surveyTargets';
+import unitGame from './lib/unitGame';
+
+// Grassland, of which the computer player knows as far as x 4. A person's city at (10, 1) and another computer
+//  player's at (10, 3), neither of which it has seen, and a person's at (3, 1), which it has.
+const setup = async (Level: typeof Difficulty, turn: number) => {
+  const { addUnit, dependencies, game, player, world } = await unitGame(
+      '60G',
+      5,
+      12,
+      Despotism,
+      (tile: Tile): boolean => tile.x() <= 4
+    ),
+    [person, computer] = [0, 1].map(() => {
+      const other = new Player(game.rules);
+
+      game.players.register(other);
+      game.playerWorlds.register(new PlayerWorld(other, world));
+      game.playerWorlds.getByPlayer(other).register(...world.entries());
+      game.playerGovernments.getByPlayer(other).set(new Despotism());
+
+      return other;
+    }),
+    cityAt = (owner: Player, x: number, y: number): City => {
+      const city = new City(
+        owner,
+        world.get(x, y),
+        `City ${x},${y}`,
+        game.rules,
+        game.workedTiles
+      );
+
+      if (!game.cities.includes(city)) {
+        game.cities.register(city);
+      }
+
+      return city;
+    };
+
+  game.clients.register(
+    new Client(person),
+    Object.assign(Object.create(AIClient.prototype), {
+      player: () => computer,
+    }),
+    Object.assign(Object.create(AIClient.prototype), {
+      player: () => player,
+    })
+  );
+  game.difficulty.set(Level);
+  game.rules.register(...knowsCity(game.turn, game.difficulty, game.clients));
+
+  while (game.turn.value() < turn) {
+    game.turn.increment();
+  }
+
+  const unseen = cityAt(person, 10, 1),
+    computers = cityAt(computer, 10, 3),
+    seen = cityAt(person, 3, 1);
+
+  return { addUnit, computers, dependencies, game, player, seen, unseen };
+};
+
+const at = (tiles: Tile[]): string[] =>
+  tiles.map((tile: Tile): string => `${tile.x()},${tile.y()}`);
+
+describe("a person's unseen cities (civ-clone/web-renderer#174)", (): void => {
+  (
+    [
+      // The turns played, one less than the turn, times the level must pass 200.
+      [Prince, 101, false],
+      [Prince, 102, true],
+      [Warlord, 201, false],
+      [Warlord, 202, true],
+      [King, 67, false],
+      [King, 68, true],
+      [Emperor, 51, false],
+      [Emperor, 52, true],
+      // Never on Chieftain.
+      [Chieftain, 500, false],
+    ] as [typeof Difficulty, number, boolean][]
+  ).forEach(([Level, turn, known]) =>
+    it(`${known ? 'are' : "aren't"} known of on ${
+      Level.name
+    } at turn ${turn}`, async (): Promise<void> => {
+      const { computers, dependencies, player, seen, unseen } = await setup(
+          Level,
+          turn
+        ),
+        memory = createMemory();
+
+      expect(knownEnemyCities(dependencies, player)).eql(
+        known ? [unseen, seen] : [seen]
+      );
+
+      surveyTargets(dependencies, player, memory, civ1Knowledge);
+
+      expect(at(memory.targets.enemyCitiesToAttack).sort()).eql(
+        known ? ['10,1', '3,1'] : ['3,1']
+      );
+      // Another computer player's unseen city never is.
+      expect(memory.targets.enemyCitiesToAttack).not.include(computers.tile());
+    })
+  );
+
+  it("aren't targets while the computer player is at peace with the person", async (): Promise<void> => {
+    const { dependencies, game, player, unseen } = await setup(Emperor, 52),
+      memory = createMemory();
+
+    game.interactions.register(
+      new Peace(player, unseen.player(), new Never(), game.rules)
+    );
+
+    expect(knownEnemyCities(dependencies, player)).eql([]);
+
+    surveyTargets(dependencies, player, memory, civ1Knowledge);
+
+    expect(at(memory.targets.enemyCitiesToAttack)).not.include('10,1');
+  });
+
+  it('are marched on, across squares the computer player has never seen', async (): Promise<void> => {
+    const { addUnit, dependencies, player, seen, unseen } = await setup(
+        Emperor,
+        52
+      ),
+      memory = createMemory(),
+      unit = addUnit(Warrior, 0, 1);
+
+    // Only the unseen city is left to go for.
+    seen.destroy();
+
+    surveyTargets(dependencies, player, memory, civ1Knowledge);
+
+    expect(at(memory.targets.enemyCitiesToAttack)).eql(['10,1']);
+    expect(attackEnemyCity(dependencies, memory, unit)).true;
+
+    const path = memory.unitPathData.get(unit)!;
+
+    expect(path.end()).equal(unseen.tile());
+  });
+
+  it("aren't added again to the board a loaded game saved part way through the turn", async (): Promise<void> => {
+    const { dependencies, player } = await setup(Emperor, 52),
+      memory = createMemory();
+
+    surveyTargets(dependencies, player, memory, civ1Knowledge);
+
+    // A unit sets off for the unseen city before the save, taking it off the board.
+    memory.targets.enemyCitiesToAttack.splice(
+      memory.targets.enemyCitiesToAttack.findIndex(
+        (tile: Tile): boolean => tile.x() === 10
+      ),
+      1
+    );
+
+    // A loaded game starts the player's turn over, with a new memory, and the note the save kept.
+    const loaded = createMemory();
+
+    surveyTargets(dependencies, player, loaded, civ1Knowledge);
+
+    expect(at(loaded.targets.enemyCitiesToAttack)).eql(['3,1']);
+  });
+});
