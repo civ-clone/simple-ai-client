@@ -144,6 +144,14 @@ describe("Settlers up against a person's cities (civ-clone/web-renderer#174)", (
     expect(site(11, 4)).false;
   });
 
+  it('counts 3 away on the diagonal as too near, as the squares round a city are counted', async (): Promise<void> => {
+    const { site } = await setup(Emperor);
+
+    // 3 across and 3 up from the person's city is further than 4 as the crow flies.
+    expect([site(10, 1), site(10, 7)]).eql([false, false]);
+    expect([site(11, 1), site(11, 7)]).eql([true, true]);
+  });
+
   it('never sets out for such a square', async (): Promise<void> => {
     const { soughtSite } = await setup(Emperor);
 

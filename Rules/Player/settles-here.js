@@ -8,6 +8,7 @@ const GameDifficultyRegistry_1 = require("@civ-clone/core-difficulty/GameDifficu
 const PlayerResearchRegistry_1 = require("@civ-clone/core-science/PlayerResearchRegistry");
 const RuleRegistry_1 = require("@civ-clone/core-rule/RuleRegistry");
 const TerrainFeatureRegistry_1 = require("@civ-clone/core-terrain-feature/TerrainFeatureRegistry");
+const AIClient_1 = require("@civ-clone/core-ai-client/AIClient");
 const Criterion_1 = require("@civ-clone/core-rule/Criterion");
 const Effect_1 = require("@civ-clone/core-rule/Effect");
 const SettlesHere_1 = require("./SettlesHere");
@@ -45,6 +46,10 @@ const getRules = (gameDifficultyRegistry = GameDifficultyRegistry_1.instance, cl
     };
     return [
         new SettlesHere_1.default('simple-ai-client:player/settles-here/person-ahead', new Criterion_1.default(() => (0, level_1.levelOf)(gameDifficultyRegistry) !== 0), new Criterion_1.default((player) => !(0, isHuman_1.default)(player, clientRegistry)), 
+        // And nothing more to ask in a game the computer plays alone.
+        new Criterion_1.default(() => clientRegistry
+            .entries()
+            .some((client) => !(client instanceof AIClient_1.default))), 
         // The site first, the cheaper to ask: no city is looked up for it.
         new Criterion_1.default((player, tile) => (0, terrain_1.isCitySiteTerrain)(terrainFeatureRegistry, tile) &&
             (0, terrain_1.siteScore)(tile, player) >=
@@ -55,7 +60,9 @@ const getRules = (gameDifficultyRegistry = GameDifficultyRegistry_1.instance, cl
                 if (city === null) {
                     continue;
                 }
-                if (tile.distanceFrom(near) < terrain_1.CITY_SPACING || !crowds(player, city)) {
+                // Within 3 as the squares round it are counted, diagonals too: not as the crow flies.
+                if ((0, terrain_1.surroundingArea)(tile, terrain_1.CITY_SPACING - 1).includes(near) ||
+                    !crowds(player, city)) {
                     return false;
                 }
                 crowded = true;

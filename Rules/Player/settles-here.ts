@@ -29,6 +29,7 @@ import {
   TerrainFeatureRegistry,
   instance as terrainFeatureRegistryInstance,
 } from '@civ-clone/core-terrain-feature/TerrainFeatureRegistry';
+import AIClient from '@civ-clone/core-ai-client/AIClient';
 import City from '@civ-clone/core-city/City';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Effect from '@civ-clone/core-rule/Effect';
@@ -96,6 +97,12 @@ export const getRules: (
       new Criterion(
         (player: Player): boolean => !isHuman(player, clientRegistry)
       ),
+      // And nothing more to ask in a game the computer plays alone.
+      new Criterion((): boolean =>
+        clientRegistry
+          .entries()
+          .some((client): boolean => !(client instanceof AIClient))
+      ),
       // The site first, the cheaper to ask: no city is looked up for it.
       new Criterion(
         (player: Player, tile: Tile): boolean =>
@@ -113,7 +120,11 @@ export const getRules: (
             continue;
           }
 
-          if (tile.distanceFrom(near) < CITY_SPACING || !crowds(player, city)) {
+          // Within 3 as the squares round it are counted, diagonals too: not as the crow flies.
+          if (
+            surroundingArea(tile, CITY_SPACING - 1).includes(near) ||
+            !crowds(player, city)
+          ) {
             return false;
           }
 
