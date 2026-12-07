@@ -2,13 +2,14 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.register = void 0;
 const captured_1 = require("./Rules/City/captured");
+const settles_here_1 = require("./Rules/Player/settles-here");
 const destroyed_1 = require("./Rules/City/destroyed");
 const defeated_1 = require("./Rules/Unit/defeated");
 const knows_city_1 = require("./Rules/Player/knows-city");
 const core_game_1 = require("@civ-clone/core-game");
 const governmentAvailable_1 = require("./lib/Events/governmentAvailable");
 const register = (game) => {
-    game.rules.register(...(0, captured_1.default)(game.units, game.clients), ...(0, defeated_1.default)(game.units, game.clients), ...(0, destroyed_1.default)(game.units, game.clients), ...(0, knows_city_1.default)(game.turn, game.difficulty, game.clients));
+    game.rules.register(...(0, captured_1.default)(game.units, game.clients), ...(0, settles_here_1.default)(game.difficulty, game.clients, game.playerResearch, game.rules, game.cities, game.terrainFeatures), ...(0, defeated_1.default)(game.units, game.clients), ...(0, destroyed_1.default)(game.units, game.clients), ...(0, knows_city_1.default)(game.turn, game.difficulty, game.clients));
     // Not a rule: the offer of a revolution is an engine event.
     (0, governmentAvailable_1.default)(game.engine, game.clients);
 };

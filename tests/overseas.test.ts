@@ -527,7 +527,12 @@ describe('overseas (civ-clone/web-renderer#211, #374)', (): void => {
     const { dependencies, game, memory, player, world } = await setUp(),
       settlers = Array.from(
         { length: 40 },
-        (): Unit => new Settlers(null, player, world.get(1, 1), game.rules)
+        (_, index: number): Unit =>
+          // Ids of its own, as the share is picked by id: otherwise it follows how many units the tests before made.
+          Object.assign(
+            new Settlers(null, player, world.get(1, 1), game.rules),
+            { id: (): string => `Settlers-${index}` }
+          )
       ),
       share = (): number =>
         settlers.filter((unit: Unit): boolean =>

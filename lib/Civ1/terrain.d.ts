@@ -9,6 +9,17 @@ export declare const isACityTile: (
 ) => boolean;
 export declare const surroundingArea: (tile: Tile, radius: number) => Tile[];
 export declare const citySiteThreshold: (tile: Tile) => number;
+export declare const CITY_SPACING = 4;
+export declare const isCitySiteTerrain: (
+  terrainFeatureRegistry: Dependencies['terrainFeatureRegistry'],
+  tile: Tile
+) => boolean;
+export declare const siteScore: (tile: Tile, player: Player) => number;
+export declare const bareSiteScore: (
+  tile: Tile,
+  player: Player,
+  ruleRegistry: Dependencies['ruleRegistry']
+) => number;
 export declare const shouldBuildCity: (
   dependencies: Dependencies,
   player: Player,

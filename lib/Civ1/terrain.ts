@@ -180,6 +180,62 @@ const wholeAreaSize = (tile: Tile, radius: number): number =>
 export const citySiteThreshold = (tile: Tile): number =>
   (160 * wholeAreaSize(tile, 2)) / 25;
 
+// How far a new city keeps from any other: none within this many squares.
+export const CITY_SPACING = 4;
+
+// Whether a city may stand on `tile`'s terrain: Grassland, River or Plains, or anything with an Oasis or Game.
+export const isCitySiteTerrain = (
+  terrainFeatureRegistry: Dependencies['terrainFeatureRegistry'],
+  tile: Tile
+): boolean => {
+  if (
+    tile.terrain() instanceof Grassland ||
+    tile.terrain() instanceof River ||
+    tile.terrain() instanceof Plains
+  ) {
+    return true;
+  }
+
+  const terrainFeatures = terrainFeatureRegistry.getByTerrain(tile.terrain());
+
+  return (
+    terrainFeatures.some(
+      (feature: TerrainFeature): boolean => feature instanceof Oasis
+    ) ||
+    terrainFeatures.some(
+      (feature: TerrainFeature): boolean => feature instanceof Game
+    )
+  );
+};
+
+// What `tile`'s surroundings score as a city site, as `Tileset#score` adds them up, in the same order.
+export const siteScore = (tile: Tile, player: Player): number =>
+  surroundingArea(tile, 2).reduce(
+    (total: number, tile: Tile): number => total + citySiteScore(tile, player),
+    0
+  );
+
+// The same of the land alone, as the world was made: each square's terrain and what it has by nature, with nothing a
+//  player has built on it. Not kept, as `siteScore`'s is: for the few sites asked about this way.
+export const bareSiteScore = (
+  tile: Tile,
+  player: Player,
+  ruleRegistry: Dependencies['ruleRegistry']
+): number =>
+  surroundingArea(tile, 2).reduce(
+    (total: number, near: Tile): number =>
+      total +
+      // A square of its own in the same place: improvements, and a city, are kept by the square they are on.
+      new Tile(
+        near.x(),
+        near.y(),
+        near.terrain(),
+        near.map(),
+        ruleRegistry
+      ).score(player, citySiteWeights),
+    0
+  );
+
 export const shouldBuildCity = (
   dependencies: Dependencies,
   player: Player,
@@ -193,27 +249,10 @@ export const shouldBuildCity = (
     return true;
   }
 
-  const terrainFeatures = dependencies.terrainFeatureRegistry.getByTerrain(
-    tile.terrain()
-  );
-
   return (
-    (tile.terrain() instanceof Grassland ||
-      tile.terrain() instanceof River ||
-      tile.terrain() instanceof Plains ||
-      terrainFeatures.some(
-        (feature: TerrainFeature): boolean => feature instanceof Oasis
-      ) ||
-      terrainFeatures.some(
-        (feature: TerrainFeature): boolean => feature instanceof Game
-      )) &&
-    // As `Tileset#score` adds them up, in the same order.
-    surroundingArea(tile, 2).reduce(
-      (total: number, tile: Tile): number =>
-        total + citySiteScore(tile, player),
-      0
-    ) >= citySiteThreshold(tile) &&
-    !surroundingArea(tile, 4).some(
+    isCitySiteTerrain(dependencies.terrainFeatureRegistry, tile) &&
+    siteScore(tile, player) >= citySiteThreshold(tile) &&
+    !surroundingArea(tile, CITY_SPACING).some(
       (tile: Tile): boolean =>
         dependencies.cityRegistry.getByTile(tile) !== null
     )

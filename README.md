@@ -181,6 +181,18 @@ A computer player attacks the cities it knows of: those it has seen, and those a
 (`Rules/Player/knows-city`): a person's cities, once the turns played times the level (0, Chieftain, to 4, Emperor)
 is over 200, so from turn 202 on Warlord, 52 on Emperor, and never on Chieftain.
 
+Its Settlers found a city on a site they went looking for, none nearer than 5 squares to another city, or on the
+square they stand on when a `SettlesHere` rule (`Rules/Player/SettlesHere`) says so, asked ahead of any terrain work
+(`Strategies/Unit/SettleHere`). Civ1's (`Rules/Player/settles-here`, `CROWDS_PERSON_RULE` in `RuleIds`), as v474.05
+has it: above Chieftain, where the nearest city is that of a person who knows more advances than their player does,
+and 2 or more squares away as Civ1 measures. The nearer it is the better the site has to be: nine eighths of the
+usual threshold from 5 away, a quarter more at 4, and half as much again at 2 (Civ1's `score >= 9` and
+`score >= 14 - distance`, its 8 standing for our threshold).
+
+`getSpacedRules` (`CROWDS_PERSON_SPACED_RULE`) is the same kept to the computer players' spacing less a square: no
+city within 3, each within 4 such a person's, the site scoring nine eighths. It isn't registered here: a rule set
+registers it and has it take the other's place, as Civ1 Enhanced does, on to start with.
+
 The unit strategies share one context per action (`unitTurnContextFor`), so a unit's actions are read once per turn,
 however many strategies look at it.
 
