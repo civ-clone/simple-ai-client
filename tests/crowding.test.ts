@@ -248,6 +248,29 @@ describe("Settlers up against a person's cities, as in the original (civ-clone/w
     expect(site(9, 4)).false;
   });
 
+  it('reads the land as the world was made where it keeps 4 squares off, too', async (): Promise<void> => {
+    const { game, player, site, theirs } = await setup(Emperor, {
+        map: POORER,
+      }),
+      tile = theirs.tile().map().get(11, 4);
+
+    expect(site(11, 4)).false;
+
+    tile
+      .getSurroundingArea(2)
+      .entries()
+      .forEach((near: Tile): void => {
+        game.tileImprovements.register(new Irrigation(near), new Road(near));
+        near.clearYieldCache(player);
+      });
+
+    // Good enough as it stands now, with what's been built on it.
+    expect(siteScore(tile, player)).least(
+      citySiteThreshold(tile) * CROWDING_SITE_SCORE
+    );
+    expect(site(11, 4)).false;
+  });
+
   it("founds it 2 away, inside the squares the person's city works, through a whole turn", async (): Promise<void> => {
     const { foundsAt, settlersAt } = await original(Emperor);
 

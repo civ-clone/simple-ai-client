@@ -107,7 +107,7 @@ const getSpacedRules = (gameDifficultyRegistry = GameDifficultyRegistry_1.instan
         new SettlesHere_1.default(RuleIds_1.CROWDS_PERSON_SPACED_RULE, ...criteria, 
         // The site first, the cheaper to ask: no city is looked up for it.
         new Criterion_1.default((player, tile) => (0, terrain_1.isCitySiteTerrain)(terrainFeatureRegistry, tile) &&
-            (0, terrain_1.siteScore)(tile, player) >=
+            (0, terrain_1.bareSiteScore)(tile, player, ruleRegistry) >=
                 (0, terrain_1.citySiteThreshold)(tile) * exports.CROWDING_SITE_SCORE), new Criterion_1.default((player, tile) => {
             let crowded = false;
             for (const near of (0, terrain_1.surroundingArea)(tile, terrain_1.CITY_SPACING)) {

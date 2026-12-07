@@ -3,7 +3,6 @@ import {
   bareSiteScore,
   citySiteThreshold,
   isCitySiteTerrain,
-  siteScore,
   surroundingArea,
 } from '../../lib/Civ1/terrain';
 import {
@@ -205,7 +204,7 @@ export const getSpacedRules: (...registries: Registries) => SettlesHere[] = (
       new Criterion(
         (player: Player, tile: Tile): boolean =>
           isCitySiteTerrain(terrainFeatureRegistry, tile) &&
-          siteScore(tile, player) >=
+          bareSiteScore(tile, player, ruleRegistry) >=
             citySiteThreshold(tile) * CROWDING_SITE_SCORE
       ),
       new Criterion((player: Player, tile: Tile): boolean => {
