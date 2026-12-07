@@ -18,13 +18,21 @@ import { citySiteThreshold, siteScore } from '../lib/Civ1/terrain';
 import civ1Knowledge from '../lib/Civ1/knowledge';
 import SettlesHere from '../Rules/Player/SettlesHere';
 import { Settlers } from '@civ-clone/civ1-unit/Units';
-import settlesHere from '../Rules/Player/settles-here';
+import settlesHere, {
+  crowdingSiteScore,
+  getSpacedRules,
+} from '../Rules/Player/settles-here';
+import { civ1Distance } from '@civ-clone/civ1-world/lib/civ1Distance';
+import { CROWDS_PERSON_RULE, CROWDS_PERSON_SPACED_RULE } from '../RuleIds';
+import { Game } from '@civ-clone/core-game/Game';
 import { expect } from 'chai';
+import registerRules from '../registerRules';
 import unitGame from './lib/unitGame';
 
 // Nine rows of fifteen: `map`, Grassland unless given. The computer player knows one advance; another player, a person
 //  or a computer player, has a city at (7, 4) and knows `advances`.
-const setup = async (
+const setupWith = async (
+  rules: typeof settlesHere,
   Level: typeof Difficulty,
   {
     advances = [Alphabet, BronzeWorking],
@@ -54,7 +62,7 @@ const setup = async (
   );
   game.difficulty.set(Level);
   game.rules.register(
-    ...settlesHere(
+    ...rules(
       game.difficulty,
       game.clients,
       game.playerResearch,
@@ -110,10 +118,124 @@ const setup = async (
   return { cityAt, game, player, settlersAt, site, soughtSite, theirs };
 };
 
+type Options = Parameters<typeof setupWith>[2];
+
+// As v474.05 has it, and keeping to the computer players' spacing, as a rule set may have it instead.
+const original = (Level: typeof Difficulty, options?: Options) =>
+    setupWith(settlesHere, Level, options),
+  setup = (Level: typeof Difficulty, options?: Options) =>
+    setupWith(getSpacedRules, Level, options);
+
 // Ten Desert squares within two of (11, 4): too poor a site to settle up close.
 const POORER = `30G${'12G2DG'.repeat(5)}30G`;
 
-describe("Settlers up against a person's cities (civ-clone/web-renderer#174)", (): void => {
+describe("Settlers up against a person's cities, as in the original (civ-clone/web-renderer#174)", (): void => {
+  it('asks more of a site the nearer it is', (): void => {
+    expect([1, 2, 3, 4, 5, 6, 20].map(crowdingSiteScore)).eql([
+      13 / 8,
+      12 / 8,
+      11 / 8,
+      10 / 8,
+      9 / 8,
+      9 / 8,
+      9 / 8,
+    ]);
+  });
+
+  it('founds a city 2 or more from the city of a person who knows more, on a site good enough for how near it is', async (): Promise<void> => {
+    const { player, site, theirs } = await original(Emperor),
+      map = theirs.tile().map(),
+      // What the rule should say of (x, y), from the site's score and how far the person's city is.
+      expected = (x: number, y: number): boolean => {
+        const tile = map.get(x, y),
+          distance = civ1Distance(tile, theirs.tile());
+
+        return (
+          distance > 1 &&
+          siteScore(tile, player) >=
+            citySiteThreshold(tile) * crowdingSiteScore(distance)
+        );
+      },
+      squares: [number, number][] = [
+        [8, 4],
+        [8, 5],
+        [9, 4],
+        [9, 5],
+        [9, 6],
+        [10, 4],
+        [10, 7],
+        [11, 4],
+        [12, 4],
+      ];
+
+    expect(squares.map(([x, y]) => site(x, y))).eql(
+      squares.map(([x, y]) => expected(x, y))
+    );
+    // Never beside it, however good the site; and all Grassland is good enough from 4 away.
+    expect([site(8, 4), site(8, 5)]).eql([false, false]);
+    expect(site(11, 4)).true;
+  });
+
+  it('founds it 2 away where the site is good enough, through a whole turn', async (): Promise<void> => {
+    const { player, settlersAt, site, theirs } = await original(Emperor),
+      tile = theirs.tile().map().get(9, 4);
+
+    expect(await settlersAt(9, 4)).equal(
+      siteScore(tile, player) >= citySiteThreshold(tile) * crowdingSiteScore(2)
+    );
+    expect(site(9, 4)).equal(
+      siteScore(tile, player) >= citySiteThreshold(tile) * crowdingSiteScore(2)
+    );
+    expect(await settlersAt(11, 4)).true;
+  });
+
+  it('goes by the nearest city alone', async (): Promise<void> => {
+    const { cityAt, player, site } = await original(Emperor);
+
+    expect(site(11, 4)).true;
+
+    // Its own city nearer than the person's: not up against the person's any more.
+    cityAt(player, 13, 4);
+
+    expect(site(11, 4)).false;
+
+    // Its own as near as the person's: neither.
+    const tied = await original(Emperor);
+
+    tied.cityAt(tied.player, 3, 0);
+
+    expect(tied.site(3, 4)).false;
+
+    // Its own further off than the person's, as Civ1 measures, though as many squares away: no matter, where the
+    //  rule that keeps 4 squares off minds.
+    const further = await original(Emperor),
+      spaced = await setup(Emperor);
+
+    further.cityAt(further.player, 14, 8);
+    spaced.cityAt(spaced.player, 14, 8);
+
+    expect([further.site(11, 4), spaced.site(11, 4)]).eql([true, false]);
+  });
+
+  it('does from Warlord up, not on Chieftain, nor once it knows as many advances, nor against a computer player', async (): Promise<void> => {
+    expect((await original(Warlord)).site(11, 4)).true;
+    expect((await original(Chieftain)).site(11, 4)).false;
+    expect((await original(Emperor, { advances: [Alphabet] })).site(11, 4))
+      .false;
+    expect((await original(Emperor, { person: false })).site(11, 4)).false;
+  });
+
+  it('registers the original rule alone, under its id', async (): Promise<void> => {
+    const game = new Game();
+
+    registerRules(game);
+
+    expect(game.rules.getById(CROWDS_PERSON_RULE)).not.null;
+    expect(game.rules.getById(CROWDS_PERSON_SPACED_RULE)).null;
+  });
+});
+
+describe("Settlers up against a person's cities, keeping 4 squares off (civ-clone/web-renderer#174)", (): void => {
   it('founds a city where its Settlers stand, 4 from the city of a person who knows more', async (): Promise<void> => {
     const { settlersAt, site, soughtSite } = await setup(Emperor);
 
