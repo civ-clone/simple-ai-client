@@ -40,6 +40,7 @@ const SpendTreasury_1 = require("./Strategies/City/SpendTreasury");
 const StandDown_1 = require("./Strategies/Unit/StandDown");
 const StartRevolution_1 = require("./Strategies/Civ1/StartRevolution");
 const SurveyTargets_1 = require("./Strategies/Turn/SurveyTargets");
+const SettleHere_1 = require("./Strategies/Unit/SettleHere");
 const TerrainWork_1 = require("@civ-clone/base-strategy-terrain-work/Strategies/Unit/TerrainWork");
 const TradeRates_1 = require("./Strategies/Turn/TradeRates");
 const UnloadTransport_1 = require("./Strategies/Unit/UnloadTransport");
@@ -84,6 +85,8 @@ const createStrategies = (dependencies, civ1 = knowledge_1.default, victoryDepen
         new Envoys_1.default(dependencies, knowledge),
         new TravelOverseas_1.default(dependencies, knowledge),
         new FoundCapital_1.default(dependencies, knowledge),
+        // Where the rule set has Settlers found a city they'd never set out for (Civ1: up against a person's city).
+        new SettleHere_1.default(dependencies, knowledge),
         new TerrainWork_1.default(dependencies, knowledge, terrain_1.civ1TerrainPolicy, moveUnit_1.travelToPathEnd),
         new WorkerTurn_1.default(dependencies, knowledge),
         // A damaged unit heals before it garrisons, goes on a mission or stands down: only a ruleset that deals damage

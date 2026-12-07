@@ -28,19 +28,40 @@ exports.CROWDING_SITE_SCORE = 9 / 8;
 //  no city is within 3 and each within 4 is such a person's. The advances are counted as the research costs count
 //  them (`advanceCount`).
 const getRules = (gameDifficultyRegistry = GameDifficultyRegistry_1.instance, clientRegistry = ClientRegistry_1.instance, playerResearchRegistry = PlayerResearchRegistry_1.instance, ruleRegistry = RuleRegistry_1.instance, cityRegistry = CityRegistry_1.instance, terrainFeatureRegistry = TerrainFeatureRegistry_1.instance) => {
-    const advances = (player) => (0, advanceCount_1.advanceCount)(playerResearchRegistry.getByPlayer(player), ruleRegistry), cityAt = (tile) => cityRegistry.getByTile(tile), crowds = (player, city) => (0, isHuman_1.default)(city.player(), clientRegistry) &&
-        advances(player) < advances(city.player());
+    // A player with no research of its own to count, as the barbarians, is behind nobody.
+    const advances = (player) => {
+        try {
+            return (0, advanceCount_1.advanceCount)(playerResearchRegistry.getByPlayer(player), ruleRegistry);
+        }
+        catch (error) {
+            return null;
+        }
+    }, crowds = (player, city) => {
+        if (!(0, isHuman_1.default)(city.player(), clientRegistry)) {
+            return false;
+        }
+        const [ours, theirs] = [advances(player), advances(city.player())];
+        return ours !== null && theirs !== null && ours < theirs;
+    };
     return [
-        new SettlesHere_1.default('simple-ai-client:player/settles-here/person-ahead', new Criterion_1.default(() => (0, level_1.levelOf)(gameDifficultyRegistry) !== 0), new Criterion_1.default((player, tile) => {
-            const nearby = (0, terrain_1.surroundingArea)(tile, terrain_1.CITY_SPACING)
-                .map(cityAt)
-                .filter((city) => city !== null);
-            return (nearby.length > 0 &&
-                !(0, terrain_1.surroundingArea)(tile, terrain_1.CITY_SPACING - 1).some((near) => cityAt(near) !== null) &&
-                nearby.every((city) => crowds(player, city)));
-        }), new Criterion_1.default((player, tile) => (0, terrain_1.isCitySiteTerrain)(terrainFeatureRegistry, tile) &&
+        new SettlesHere_1.default('simple-ai-client:player/settles-here/person-ahead', new Criterion_1.default(() => (0, level_1.levelOf)(gameDifficultyRegistry) !== 0), new Criterion_1.default((player) => !(0, isHuman_1.default)(player, clientRegistry)), 
+        // The site first, the cheaper to ask: no city is looked up for it.
+        new Criterion_1.default((player, tile) => (0, terrain_1.isCitySiteTerrain)(terrainFeatureRegistry, tile) &&
             (0, terrain_1.siteScore)(tile, player) >=
-                (0, terrain_1.citySiteThreshold)(tile) * exports.CROWDING_SITE_SCORE), new Effect_1.default(() => true)),
+                (0, terrain_1.citySiteThreshold)(tile) * exports.CROWDING_SITE_SCORE), new Criterion_1.default((player, tile) => {
+            let crowded = false;
+            for (const near of (0, terrain_1.surroundingArea)(tile, terrain_1.CITY_SPACING)) {
+                const city = cityRegistry.getByTile(near);
+                if (city === null) {
+                    continue;
+                }
+                if (tile.distanceFrom(near) < terrain_1.CITY_SPACING || !crowds(player, city)) {
+                    return false;
+                }
+                crowded = true;
+            }
+            return crowded;
+        }), new Effect_1.default(() => true)),
     ];
 };
 exports.getRules = getRules;

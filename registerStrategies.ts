@@ -53,6 +53,7 @@ import StandDown from './Strategies/Unit/StandDown';
 import StartRevolution from './Strategies/Civ1/StartRevolution';
 import Strategy from '@civ-clone/core-strategy/Strategy';
 import SurveyTargets from './Strategies/Turn/SurveyTargets';
+import SettleHere from './Strategies/Unit/SettleHere';
 import TerrainWork from '@civ-clone/base-strategy-terrain-work/Strategies/Unit/TerrainWork';
 import TradeRates from './Strategies/Turn/TradeRates';
 import UnloadTransport from './Strategies/Unit/UnloadTransport';
@@ -116,6 +117,8 @@ export const createStrategies = (
     new Envoys(dependencies, knowledge),
     new TravelOverseas(dependencies, knowledge),
     new FoundCapital(dependencies, knowledge),
+    // Where the rule set has Settlers found a city they'd never set out for (Civ1: up against a person's city).
+    new SettleHere(dependencies, knowledge),
     new TerrainWork(
       dependencies,
       knowledge,

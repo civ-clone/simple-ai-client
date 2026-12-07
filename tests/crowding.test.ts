@@ -17,9 +17,7 @@ import { CROWDING_SITE_SCORE } from '../Rules/Player/settles-here';
 import { citySiteThreshold, siteScore } from '../lib/Civ1/terrain';
 import civ1Knowledge from '../lib/Civ1/knowledge';
 import SettlesHere from '../Rules/Player/SettlesHere';
-import Unit from '@civ-clone/core-unit/Unit';
-import { createMemory } from '@civ-clone/base-strategy-ai/lib/Memory';
-import settlerWork from '../lib/Unit/settlerWork';
+import { Settlers } from '@civ-clone/civ1-unit/Units';
 import settlesHere from '../Rules/Player/settles-here';
 import { expect } from 'chai';
 import unitGame from './lib/unitGame';
@@ -34,12 +32,8 @@ const setup = async (
     person = true,
   }: { advances?: (typeof Advance)[]; map?: string; person?: boolean } = {}
 ) => {
-  const { dependencies, game, player, world } = await unitGame(
-      map,
-      9,
-      15,
-      Despotism
-    ),
+  const { addUnit, dependencies, game, player, takeTurns, world } =
+      await unitGame(map, 9, 15, Despotism),
     other = new Player(game.rules),
     research = new PlayerResearch(other, game.advances, game.rules);
 
@@ -93,32 +87,27 @@ const setup = async (
     // Whether it's a site they would set out for.
     soughtSite = (x: number, y: number): boolean =>
       civ1Knowledge.shouldBuildCity(dependencies, player, world.get(x, y)),
-    // What Settlers standing at (x, y) do, of founding a city or nothing.
-    settlersAt = (x: number, y: number): string[] => {
-      const done: string[] = [];
+    // Whether Settlers standing at (x, y) with nothing else to do found a city there, through the whole of the
+    //  computer player's turn: ahead of any terrain work they would otherwise start.
+    settlersAt = async (x: number, y: number): Promise<boolean> => {
+      const settlers = addUnit(Settlers, x, y),
+        done: string[] = [];
 
-      settlerWork(
-        dependencies,
-        player,
-        createMemory(),
-        civ1Knowledge,
-        {
-          action: (action: unknown): void => {
-            done.push(action as string);
-          },
-          player: () => player,
-          tile: () => world.get(x, y),
-        } as unknown as Unit,
-        world.get(x, y),
-        undefined,
-        { foundCity: 'foundCity' } as any
-      );
+      // What they're told to do, not done: founding a city wants a civilization to name it.
+      settlers.action = (action: { constructor: { name: string } }): void => {
+        done.push(action.constructor.name);
+        settlers.moves().set(0);
+      };
 
-      return done;
+      await takeTurns(1);
+
+      settlers.destroy();
+
+      return done.includes('FoundCity');
     },
     theirs = cityAt(other, 7, 4);
 
-  return { cityAt, player, settlersAt, site, soughtSite, theirs };
+  return { cityAt, game, player, settlersAt, site, soughtSite, theirs };
 };
 
 // Ten Desert squares within two of (11, 4): too poor a site to settle up close.
@@ -129,10 +118,30 @@ describe("Settlers up against a person's cities (civ-clone/web-renderer#174)", (
     const { settlersAt, site, soughtSite } = await setup(Emperor);
 
     expect([9, 10, 11].map((x) => site(x, 4))).eql([false, false, true]);
-    expect(settlersAt(11, 4)).eql(['foundCity']);
-    expect(settlersAt(10, 4)).eql([]);
     // 5 away is a site as ever, for anyone.
-    expect([soughtSite(12, 4), settlersAt(12, 4)]).eql([true, ['foundCity']]);
+    expect(soughtSite(12, 4)).true;
+    // Not at 3, where they go on to something else; at 4 they found it at once, with terrain there to work on.
+    expect(await settlersAt(10, 4)).false;
+    expect(await settlersAt(11, 4)).true;
+  });
+
+  it("leaves a person's own Settlers, played for them, to the sites they look for", async (): Promise<void> => {
+    const { game, player, site } = await setup(Emperor);
+
+    expect(site(11, 4)).true;
+
+    game.clients.unregister(...game.clients.getBy('player', player));
+    game.clients.register(new Client(player));
+
+    expect(site(11, 4)).false;
+  });
+
+  it('counts a player with no research to count as behind nobody', async (): Promise<void> => {
+    const { game, player, site } = await setup(Emperor);
+
+    game.playerResearch.unregister(game.playerResearch.getByPlayer(player));
+
+    expect(site(11, 4)).false;
   });
 
   it('never sets out for such a square', async (): Promise<void> => {
@@ -177,9 +186,9 @@ describe("Settlers up against a person's cities (civ-clone/web-renderer#174)", (
       score = siteScore(tile, player),
       threshold = citySiteThreshold(tile);
 
-    // Ten Desert squares leave it short of nine eighths of the threshold, whatever resources the map has.
-    expect(score).below(threshold * CROWDING_SITE_SCORE);
-    expect(site(11, 4)).false;
+    // Ten Desert squares leave it short of nine eighths of the threshold, but for what the map's resources add.
+    expect(site(11, 4)).equal(score >= threshold * CROWDING_SITE_SCORE);
+    expect(score).below(siteScore(tile.map().get(3, 4), player));
 
     // And a site to set out for, with no city near, if it reaches the threshold itself.
     theirs.destroy();

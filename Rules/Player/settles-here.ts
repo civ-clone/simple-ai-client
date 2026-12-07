@@ -68,36 +68,60 @@ export const getRules: (
   cityRegistry: CityRegistry = cityRegistryInstance,
   terrainFeatureRegistry: TerrainFeatureRegistry = terrainFeatureRegistryInstance
 ): SettlesHere[] => {
-  const advances = (player: Player): number =>
-      advanceCount(playerResearchRegistry.getByPlayer(player), ruleRegistry),
-    cityAt = (tile: Tile): City | null => cityRegistry.getByTile(tile),
-    crowds = (player: Player, city: City): boolean =>
-      isHuman(city.player(), clientRegistry) &&
-      advances(player) < advances(city.player());
+  // A player with no research of its own to count, as the barbarians, is behind nobody.
+  const advances = (player: Player): number | null => {
+      try {
+        return advanceCount(
+          playerResearchRegistry.getByPlayer(player),
+          ruleRegistry
+        );
+      } catch (error) {
+        return null;
+      }
+    },
+    crowds = (player: Player, city: City): boolean => {
+      if (!isHuman(city.player(), clientRegistry)) {
+        return false;
+      }
+
+      const [ours, theirs] = [advances(player), advances(city.player())];
+
+      return ours !== null && theirs !== null && ours < theirs;
+    };
 
   return [
     new SettlesHere(
       'simple-ai-client:player/settles-here/person-ahead',
       new Criterion((): boolean => levelOf(gameDifficultyRegistry) !== 0),
-      new Criterion((player: Player, tile: Tile): boolean => {
-        const nearby = surroundingArea(tile, CITY_SPACING)
-          .map(cityAt)
-          .filter((city: City | null): city is City => city !== null);
-
-        return (
-          nearby.length > 0 &&
-          !surroundingArea(tile, CITY_SPACING - 1).some(
-            (near: Tile): boolean => cityAt(near) !== null
-          ) &&
-          nearby.every((city: City): boolean => crowds(player, city))
-        );
-      }),
+      new Criterion(
+        (player: Player): boolean => !isHuman(player, clientRegistry)
+      ),
+      // The site first, the cheaper to ask: no city is looked up for it.
       new Criterion(
         (player: Player, tile: Tile): boolean =>
           isCitySiteTerrain(terrainFeatureRegistry, tile) &&
           siteScore(tile, player) >=
             citySiteThreshold(tile) * CROWDING_SITE_SCORE
       ),
+      new Criterion((player: Player, tile: Tile): boolean => {
+        let crowded = false;
+
+        for (const near of surroundingArea(tile, CITY_SPACING)) {
+          const city = cityRegistry.getByTile(near);
+
+          if (city === null) {
+            continue;
+          }
+
+          if (tile.distanceFrom(near) < CITY_SPACING || !crowds(player, city)) {
+            return false;
+          }
+
+          crowded = true;
+        }
+
+        return crowded;
+      }),
       new Effect((): boolean => true)
     ),
   ];
