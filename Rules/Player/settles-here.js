@@ -104,11 +104,7 @@ exports.getRules = getRules;
 const getSpacedRules = (gameDifficultyRegistry = GameDifficultyRegistry_1.instance, clientRegistry = ClientRegistry_1.instance, playerResearchRegistry = PlayerResearchRegistry_1.instance, ruleRegistry = RuleRegistry_1.instance, cityRegistry = CityRegistry_1.instance, terrainFeatureRegistry = TerrainFeatureRegistry_1.instance) => {
     const { criteria, crowds } = shared(gameDifficultyRegistry, clientRegistry, playerResearchRegistry, ruleRegistry);
     return [
-        new SettlesHere_1.default(RuleIds_1.CROWDS_PERSON_SPACED_RULE, ...criteria, 
-        // The site first, the cheaper to ask: no city is looked up for it.
-        new Criterion_1.default((player, tile) => (0, terrain_1.isCitySiteTerrain)(terrainFeatureRegistry, tile) &&
-            (0, terrain_1.bareSiteScore)(tile, player, ruleRegistry) >=
-                (0, terrain_1.citySiteThreshold)(tile) * exports.CROWDING_SITE_SCORE), new Criterion_1.default((player, tile) => {
+        new SettlesHere_1.default(RuleIds_1.CROWDS_PERSON_SPACED_RULE, ...criteria, new Criterion_1.default((player, tile) => (0, terrain_1.isCitySiteTerrain)(terrainFeatureRegistry, tile)), new Criterion_1.default((player, tile) => {
             let crowded = false;
             for (const near of (0, terrain_1.surroundingArea)(tile, terrain_1.CITY_SPACING)) {
                 const city = cityRegistry.getByTile(near);
@@ -123,7 +119,10 @@ const getSpacedRules = (gameDifficultyRegistry = GameDifficultyRegistry_1.instan
                 crowded = true;
             }
             return crowded;
-        }), new Effect_1.default(() => true)),
+        }), 
+        // The land last, the dearest to ask: only of a site that is up against a person's city.
+        new Criterion_1.default((player, tile) => (0, terrain_1.bareSiteScore)(tile, player, ruleRegistry) >=
+            (0, terrain_1.citySiteThreshold)(tile) * exports.CROWDING_SITE_SCORE), new Effect_1.default(() => true)),
     ];
 };
 exports.getSpacedRules = getSpacedRules;
