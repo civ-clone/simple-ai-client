@@ -12,6 +12,7 @@ import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import City from '@civ-clone/core-city/City';
 import { isAlly } from '../Player/treaties';
+import { isEnemy } from '../Player/rivals';
 import { knowsUnseen } from '../Player/knownCities';
 import { liveCities } from '../City/liveCities';
 import surveyBoard, {
@@ -54,6 +55,8 @@ export const surveyTargets = (
         city.player() !== player &&
         !playerWorld.includes(tile) &&
         !memory.targets.enemyCitiesToAttack.includes(tile) &&
+        // Not a treaty partner's: Civ1 lists no city of a player it's at peace with.
+        isEnemy(dependencies, player, city.player()) &&
         knowsUnseen(dependencies, player, city)
       ) {
         memory.targets.enemyCitiesToAttack.push(tile);

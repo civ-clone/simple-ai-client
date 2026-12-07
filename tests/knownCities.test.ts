@@ -10,6 +10,8 @@ import Client from '@civ-clone/core-client/Client';
 import { Despotism } from '@civ-clone/civ1-government/Governments';
 import Difficulty from '@civ-clone/core-difficulty/Difficulty';
 import { Warrior } from '@civ-clone/civ1-unit/Units';
+import Never from '@civ-clone/core-diplomacy/Expiries/Never';
+import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
 import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Tile from '@civ-clone/core-world/Tile';
@@ -120,6 +122,21 @@ describe("a person's unseen cities (civ-clone/web-renderer#174)", (): void => {
       expect(memory.targets.enemyCitiesToAttack).not.include(computers.tile());
     })
   );
+
+  it("aren't targets while the computer player is at peace with the person", async (): Promise<void> => {
+    const { dependencies, game, player, unseen } = await setup(Emperor, 51),
+      memory = createMemory();
+
+    game.interactions.register(
+      new Peace(player, unseen.player(), new Never(), game.rules)
+    );
+
+    expect(knownEnemyCities(dependencies, player)).eql([]);
+
+    surveyTargets(dependencies, player, memory, civ1Knowledge);
+
+    expect(at(memory.targets.enemyCitiesToAttack)).not.include('10,1');
+  });
 
   it('are marched on, across squares the computer player has never seen', async (): Promise<void> => {
     const { addUnit, dependencies, player, seen, unseen } = await setup(
