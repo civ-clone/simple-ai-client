@@ -1,4 +1,4 @@
-// Generic: opening negotiations with the players whose units are next to one of ours, and seeing them through.
+// Generic: opening negotiations with the players one of our units meets, and seeing them through.
 import { IInteraction } from '@civ-clone/core-diplomacy/Interaction';
 import AIClient from '@civ-clone/core-ai-client/AIClient';
 import { ChoiceMeta } from '@civ-clone/core-client/ChoiceMeta';
@@ -11,6 +11,7 @@ import Resolution from '@civ-clone/core-diplomacy/Proposal/Resolution';
 import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import Unit from '@civ-clone/core-unit/Unit';
 import mayNegotiate from '@civ-clone/library-diplomacy/lib/mayNegotiate';
+import playersMet from '@civ-clone/library-diplomacy/lib/playersMet';
 
 declare global {
   interface ChoiceMetaDataMap {
@@ -149,32 +150,37 @@ export const handleNegotiation = async (
   return negotiation;
 };
 
-// Negotiates, one after another, with each other player that has a unit next to `unit` and may negotiate with `player`
-//  now.
+// Whether a person plays `player`: anyone whose client isn't a computer player's.
+const isPerson = (dependencies: Dependencies, player: Player): boolean => {
+  try {
+    return !(
+      dependencies.clientRegistry.getByPlayer(player) instanceof AIClient
+    );
+  } catch (e) {
+    return false;
+  }
+};
+
+// Negotiates, one after another, with each other player `unit` meets where it stands (`playersMet`: those with a unit
+//  next to it, and whoever the ruleset adds) and that may negotiate with `player` now. With `peopleOnly`, only with
+//  the people among them.
 export const canNegotiate = async (
   dependencies: Dependencies,
   player: Player,
-  unit: Unit
+  unit: Unit,
+  { peopleOnly = false }: { peopleOnly?: boolean } = {}
 ): Promise<void> => {
-  const surroundingPlayers = Array.from(
-    new Set(
-      unit
-        .tile()
-        .getNeighbours()
-        .flatMap((tile) =>
-          dependencies.unitRegistry
-            .getByTile(tile)
-            .map((tileUnit) => tileUnit.player())
-            .filter((other) => other !== player)
-        )
-    )
-  );
+  const met = playersMet(
+    unit,
+    dependencies.unitRegistry,
+    dependencies.ruleRegistry
+  ).filter((other) => !peopleOnly || isPerson(dependencies, other));
 
-  if (surroundingPlayers.length === 0) {
+  if (met.length === 0) {
     return;
   }
 
-  await surroundingPlayers
+  await met
     // How often players talk is the ruleset's to say (`MayNegotiate`).
     .filter((other) =>
       mayNegotiate(
