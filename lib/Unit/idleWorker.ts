@@ -15,9 +15,13 @@ import {
   lookupActions,
 } from '@civ-clone/base-strategy-ai/lib/actionLookup';
 import City from '@civ-clone/core-city/City';
-import { Food } from '@civ-clone/library-city/Yields';
-import PopulationSupportFood from '@civ-clone/base-city-yield-population-support-food/PopulationSupportFood';
-import Tile from '@civ-clone/core-world/Tile';
+import {
+  Food,
+  PopulationSupportFood,
+  UnitSupportFood,
+} from '@civ-clone/library-city/Yields';
+import Yield from '@civ-clone/core-yield/Yield';
+import { getHighestValueAvailableCityTiles } from '@civ-clone/library-city/lib/assignWorkers';
 import { reduceYield } from '@civ-clone/core-yield/lib/reduceYields';
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
 import Knowledge from '@civ-clone/base-strategy-ai/lib/Knowledge';
@@ -27,12 +31,15 @@ import Unit from '@civ-clone/core-unit/Unit';
 import joinableCity from '@civ-clone/base-unit-action-join-city/joinableCity';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
 
-// Whether `city` would still feed itself with one more citizen: the food it has to spare, with the most food any
-//  square it could put that citizen on gives, is at least what a citizen of it eats. What a citizen eats is the
-//  ruleset's: the city's population support, shared among its citizens. Working this out isn't cheap
-//  (civ-clone/web-renderer#315), so it's asked only of a city a worker is about to join or head for.
+// Whether `city` would still feed itself once `unit` has joined it: the food it has to spare, with what it stops
+//  paying to feed `unit` if it's the unit's home, and the food of the square the new citizen would be put on (the
+//  one `assignWorkers` takes: the best the city has free, by its own weights, which isn't always the one with most
+//  food), is at least what a citizen of it eats. What a citizen eats is the ruleset's: the city's population support,
+//  shared among its citizens. Working this out isn't cheap (civ-clone/web-renderer#315): it's asked of the city a
+//  worker is in, and of the cities it might head for.
 export const couldFeedAnother = (
   dependencies: Dependencies,
+  unit: Unit,
   city: City
 ): boolean => {
   const yields = city.yields(),
@@ -41,23 +48,27 @@ export const couldFeedAnother = (
       size > 0
         ? Math.abs(reduceYield(yields, PopulationSupportFood)) / size
         : 0,
-    rules = city.tileYieldRules(),
-    best = city
-      .tiles()
-      .entries()
+    freed = yields
       .filter(
-        (tile: Tile): boolean =>
-          tile !== city.tile() &&
-          !dependencies.workedTileRegistry.tileIsWorked(tile) &&
-          dependencies.workedTileRegistry.tileCanBeWorkedBy(tile, city)
+        (cityYield: Yield): boolean =>
+          cityYield instanceof UnitSupportFood && cityYield.unit() === unit
       )
       .reduce(
-        (most: number, tile: Tile): number =>
-          Math.max(most, reduceYield(city.tileYields(tile, rules), Food)),
+        (total: number, cityYield: Yield): number =>
+          total + Math.abs(cityYield.value()),
         0
-      );
+      ),
+    [tile] = getHighestValueAvailableCityTiles(
+      city,
+      dependencies.playerWorldRegistry,
+      dependencies.workedTileRegistry
+    ),
+    gives =
+      tile === undefined
+        ? 0
+        : reduceYield(city.tileYields(tile, city.tileYieldRules()), Food);
 
-  return reduceYield(yields, Food) + best - eats >= 0;
+  return reduceYield(yields, Food) + freed + gives - eats >= 0;
 };
 
 // Whether the ruleset would let `unit` join `city`, were it standing there: the city's `CanJoinCity` rules allow it,
@@ -86,7 +97,7 @@ const joinOrWait = (
 ): void => {
   const city = dependencies.cityRegistry.getByTile(unit.tile());
 
-  if (joinCity && city !== null && couldFeedAnother(dependencies, city)) {
+  if (joinCity && city !== null && couldFeedAnother(dependencies, unit, city)) {
     unit.action(joinCity);
 
     return;
@@ -109,7 +120,7 @@ export const idleWorker = async (
   if (
     actions.joinCity &&
     tileCity !== null &&
-    couldFeedAnother(dependencies, tileCity)
+    couldFeedAnother(dependencies, unit, tileCity)
   ) {
     unit.action(actions.joinCity);
 
@@ -124,9 +135,8 @@ export const idleWorker = async (
         unit,
         cities,
         (city: City): boolean =>
-          city !== tileCity &&
           couldJoin(dependencies, unit, city) &&
-          couldFeedAnother(dependencies, city)
+          couldFeedAnother(dependencies, unit, city)
       ) ??
       (inOwnCity ? null : firstPath(dependencies, unit, cities, () => true));
 

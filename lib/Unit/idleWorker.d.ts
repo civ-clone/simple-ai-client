@@ -7,6 +7,7 @@ import Player from '@civ-clone/core-player/Player';
 import Unit from '@civ-clone/core-unit/Unit';
 export declare const couldFeedAnother: (
   dependencies: Dependencies,
+  unit: Unit,
   city: City
 ) => boolean;
 export declare const couldJoin: (

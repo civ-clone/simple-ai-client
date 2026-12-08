@@ -17,7 +17,7 @@ import { unitTraits } from '@civ-clone/core-unit/Rules/UnitTraits';
 import WorkerTurn from '../Strategies/Unit/WorkerTurn';
 import civ1Knowledge from '../lib/Civ1/knowledge';
 import { civ1TerrainPolicy } from '../lib/Civ1/terrain';
-import { couldJoin } from '../lib/Unit/idleWorker';
+import { couldFeedAnother, couldJoin } from '../lib/Unit/idleWorker';
 import { expect } from 'chai';
 import { instance as memoryRegistryInstance } from '@civ-clone/base-strategy-ai/lib/MemoryRegistry';
 import { terrainJobs } from '@civ-clone/base-strategy-terrain-work/lib/Unit/terrainWork';
@@ -146,8 +146,11 @@ describe('where idle Settlers go', (): void => {
   // Roads everywhere: no terrain job, nothing worth a step, and three tiles a turn. A city at 5,1, `near`, three tiles
   //  from Settlers at 8,1, and one at 13,1, `far`, five tiles away, each with Grassland about it to feed another
   //  citizen. On `HUNGRY`, all Forest, neither could.
+  //  On `FAR_FED`, only the far one could.
   const FED = '3F5G3F5G3F5G3F5G3F5G3F5G',
-    HUNGRY = '48F';
+    HUNGRY = '48F',
+    FAR_FED = '11F5G11F5G11F5G',
+    OWN_SQUARE = '16F5F1G10F16F';
 
   const setUp = async (nearSize: number, farSize: number, map = FED) => {
     const setup = await unitGame(map, 3, 16, Despotism),
@@ -225,6 +228,41 @@ describe('where idle Settlers go', (): void => {
 
     expect(settlers.destroyed()).false;
     expect(sizeOf(setup, setup.near)).to.equal(1);
+  });
+
+  it('should pass a nearer city that could not feed them for one that could', async (): Promise<void> => {
+    const setup = await setUp(1, 1, FAR_FED),
+      settlers = await turn(setup, 8);
+
+    expect(settlers.destroyed()).false;
+    expect(settlers.tile().distanceFrom(setup.far.tile())).to.be.below(5);
+
+    await turnOf(setup, settlers);
+
+    expect(settlers.destroyed()).true;
+    expect(sizeOf(setup, setup.far)).to.equal(2);
+    expect(sizeOf(setup, setup.near)).to.equal(1);
+  });
+
+  // Joining frees the food the city was paying to feed its own Settlers, which is counted: on `OWN_SQUARE`, where
+  //  only the near city's own square is Grassland, it could feed its own Settlers as a citizen, but not another city's.
+  it('should count the food a city stops paying to feed its own Settlers', async (): Promise<void> => {
+    const setup = await setUp(1, 1, OWN_SQUARE),
+      own = setup.addUnit(Settlers, 5, 1, setup.near),
+      others = setup.addUnit(Settlers, 5, 1, setup.far);
+
+    expect(couldFeedAnother(setup.dependencies, own, setup.near)).true;
+    expect(couldFeedAnother(setup.dependencies, others, setup.near)).false;
+
+    await turnOf(setup, others);
+
+    expect(others.destroyed()).false;
+    expect(sizeOf(setup, setup.near)).to.equal(1);
+
+    await turnOf(setup, own);
+
+    expect(own.destroyed()).true;
+    expect(sizeOf(setup, setup.near)).to.equal(2);
   });
 
   it('should wait in the city they are in with none they could join', async (): Promise<void> => {
