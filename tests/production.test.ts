@@ -890,7 +890,9 @@ describe('buildItemInCity', (): void => {
           items
         ).map(({ buildItem }) => buildItem.item())
       );
-      expect(ranked(setup, items)).eql([Granary, Pyramids, Library]);
+      // The Library ahead of the Pyramids: a computer player pays no upkeep under Civ1's own rules
+      //  (civ-clone/web-renderer#1670), so the Library's doesn't count against it.
+      expect(ranked(setup, items)).eql([Granary, Library, Pyramids]);
     });
 
     it("should rank a city's improvements against a Wonder by the leader's Ideology", async (): Promise<void> => {
