@@ -1,10 +1,12 @@
 import unitGame, { UnitGame, at, paces } from './lib/unitGame';
 import { ActiveUnit } from '@civ-clone/civ1-unit/PlayerActions';
 import City from '@civ-clone/core-city/City';
-import { Despotism } from '@civ-clone/civ1-government/Governments';
+import { Despotism, Monarchy } from '@civ-clone/civ1-government/Governments';
+import { Food } from '@civ-clone/library-city/Yields';
+import { reduceYield } from '@civ-clone/core-yield/lib/reduceYields';
 import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
-import { Road } from '@civ-clone/civ1-world/TileImprovements';
+import { Mine, Road } from '@civ-clone/civ1-world/TileImprovements';
 import { Settlers } from '@civ-clone/civ1-unit/Units';
 import TerrainWork from '@civ-clone/base-strategy-terrain-work/Strategies/Unit/TerrainWork';
 import { unitYield } from '@civ-clone/core-unit/Rules/Yield';
@@ -263,6 +265,34 @@ describe('where idle Settlers go', (): void => {
 
     expect(own.destroyed()).true;
     expect(sizeOf(setup, setup.near)).to.equal(2);
+  });
+
+  // The square counted is the one the new citizen would be given, which isn't always the one with the most food: under
+  //  Monarchy a city working one mined Coal Hills square gives the next citizen the other (1 food, 5 shields) before
+  //  the Grassland beside it (2 food), and with no food to spare that leaves it one short.
+  it('should count the food of the square the new citizen would work, not the most any free square gives', async (): Promise<void> => {
+    const setup = await unitGame('16F3F2Hc1F2G8F16F', 3, 16, Monarchy);
+
+    [3, 4].forEach((x: number): void =>
+      setup.game.tileImprovements.register(new Mine(setup.world.get(x, 1)))
+    );
+
+    const city = setup.addCity(5, 1, 1),
+      settlers = setup.addUnit(Settlers, 5, 1, setup.addCity(13, 1, 1)),
+      food = (tile: Tile): number =>
+        reduceYield(city.tileYields(tile, city.tileYieldRules()), Food);
+
+    expect(
+      city
+        .tilesWorked()
+        .entries()
+        .map((tile: Tile): string => `${tile.x()},${tile.y()}`)
+    ).eql(['5,1', '3,1']);
+    expect(reduceYield(city.yields(), Food)).to.equal(0);
+    expect([food(setup.world.get(4, 1)), food(setup.world.get(6, 1))]).eql([
+      1, 2,
+    ]);
+    expect(couldFeedAnother(setup.dependencies, settlers, city)).false;
   });
 
   it('should wait in the city they are in with none they could join', async (): Promise<void> => {
