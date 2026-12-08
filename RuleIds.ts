@@ -13,3 +13,10 @@ export const CROWDS_PERSON_RULE =
  */
 export const CROWDS_PERSON_SPACED_RULE =
   'simple-ai-client:player/settles-here/person-ahead-spaced';
+
+/**
+ * `KnowsCity`: a computer player knows where the other computer players' cities are, seen or not, as Civ1's do
+ *  (`Rules/Player/knows-city`).
+ */
+export const KNOWS_COMPUTER_PLAYERS_CITIES_RULE =
+  'simple-ai-client:player/knows-city/computer-players';
