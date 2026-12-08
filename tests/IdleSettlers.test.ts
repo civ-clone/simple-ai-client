@@ -140,13 +140,17 @@ describe('idle Settlers', (): void => {
 
 describe('where idle Settlers go', (): void => {
   //   0123456789ABCDEF
-  // 0 FFFFFFFFFFFFFFFF
-  // 1 FFFFFFFFFFFFFFFF
-  // 2 FFFFFFFFFFFFFFFF
+  // 0 FFFGGGGGFFFGGGGG
+  // 1 FFFGGGGGFFFGGGGG
+  // 2 FFFGGGGGFFFGGGGG
   // Roads everywhere: no terrain job, nothing worth a step, and three tiles a turn. A city at 5,1, `near`, three tiles
-  //  from Settlers at 8,1, and one at 13,1, `far`, five tiles away.
-  const setUp = async (nearSize: number, farSize: number) => {
-    const setup = await unitGame('48F', 3, 16, Despotism),
+  //  from Settlers at 8,1, and one at 13,1, `far`, five tiles away, each with Grassland about it to feed another
+  //  citizen. On `HUNGRY`, all Forest, neither could.
+  const FED = '3F5G3F5G3F5G3F5G3F5G3F5G',
+    HUNGRY = '48F';
+
+  const setUp = async (nearSize: number, farSize: number, map = FED) => {
+    const setup = await unitGame(map, 3, 16, Despotism),
       near = setup.addCity(5, 1, nearSize),
       far = setup.addCity(13, 1, farSize);
 
@@ -197,6 +201,30 @@ describe('where idle Settlers go', (): void => {
 
     expect(settlers.destroyed()).true;
     expect(sizeOf(setup, setup.near)).to.equal(2);
+  });
+
+  // civ-clone/web-renderer#1015: a city that would run short of food with one more citizen is no city to join.
+  it('should not join a city that could not feed them, but wait in it', async (): Promise<void> => {
+    const setup = await setUp(1, 1, HUNGRY),
+      settlers = await turn(setup, 5);
+
+    expect(settlers.destroyed()).false;
+    expect(at(settlers)).to.equal('5,1');
+    expect(sizeOf(setup, setup.near)).to.equal(1);
+  });
+
+  it('should not head for a city that could not feed them when they could join it', async (): Promise<void> => {
+    const setup = await setUp(1, 1, HUNGRY),
+      settlers = await turn(setup, 7);
+
+    // With none to join it heads for the nearest of any, and waits there.
+    expect(settlers.destroyed()).false;
+    expect(at(settlers)).to.equal('5,1');
+
+    await turnOf(setup, settlers);
+
+    expect(settlers.destroyed()).false;
+    expect(sizeOf(setup, setup.near)).to.equal(1);
   });
 
   it('should wait in the city they are in with none they could join', async (): Promise<void> => {

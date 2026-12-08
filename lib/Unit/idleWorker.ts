@@ -5,12 +5,20 @@
 //  `CanJoinCity` rules (Civ1's: a city under size 10), and which units may join for the rule that offers `JoinCity`.
 //  With no city it could join, it waits in the player's city it's in, or heads for the nearest of any, keeping its
 //  home: it takes a site or a terrain job on any later turn the survey offers one. It's never disbanded.
+//
+// It only joins a city that could feed it (civ-clone/web-renderer#1015): one that wouldn't run short of food with one
+//  more citizen, working the best square it has free. A city that couldn't is no city to join: joining it starves it
+//  back down, and the citizen is lost.
 import { citiesInReach, firstPath, goAlong } from './standDown';
 import {
   ActionLookup,
   lookupActions,
 } from '@civ-clone/base-strategy-ai/lib/actionLookup';
 import City from '@civ-clone/core-city/City';
+import { Food } from '@civ-clone/library-city/Yields';
+import PopulationSupportFood from '@civ-clone/base-city-yield-population-support-food/PopulationSupportFood';
+import Tile from '@civ-clone/core-world/Tile';
+import { reduceYield } from '@civ-clone/core-yield/lib/reduceYields';
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
 import Knowledge from '@civ-clone/base-strategy-ai/lib/Knowledge';
 import Memory from '@civ-clone/base-strategy-ai/lib/Memory';
@@ -18,6 +26,39 @@ import Player from '@civ-clone/core-player/Player';
 import Unit from '@civ-clone/core-unit/Unit';
 import joinableCity from '@civ-clone/base-unit-action-join-city/joinableCity';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
+
+// Whether `city` would still feed itself with one more citizen: the food it has to spare, with the most food any
+//  square it could put that citizen on gives, is at least what a citizen of it eats. What a citizen eats is the
+//  ruleset's: the city's population support, shared among its citizens. Working this out isn't cheap
+//  (civ-clone/web-renderer#315), so it's asked only of a city a worker is about to join or head for.
+export const couldFeedAnother = (
+  dependencies: Dependencies,
+  city: City
+): boolean => {
+  const yields = city.yields(),
+    size = dependencies.cityGrowthRegistry.getByCity(city).size(),
+    eats =
+      size > 0
+        ? Math.abs(reduceYield(yields, PopulationSupportFood)) / size
+        : 0,
+    rules = city.tileYieldRules(),
+    best = city
+      .tiles()
+      .entries()
+      .filter(
+        (tile: Tile): boolean =>
+          tile !== city.tile() &&
+          !dependencies.workedTileRegistry.tileIsWorked(tile) &&
+          dependencies.workedTileRegistry.tileCanBeWorkedBy(tile, city)
+      )
+      .reduce(
+        (most: number, tile: Tile): number =>
+          Math.max(most, reduceYield(city.tileYields(tile, rules), Food)),
+        0
+      );
+
+  return reduceYield(yields, Food) + best - eats >= 0;
+};
 
 // Whether the ruleset would let `unit` join `city`, were it standing there: the city's `CanJoinCity` rules allow it,
 //  and the unit is a kind that's offered `JoinCity` there (civ-clone/web-renderer#254). Only a unit with moves left
@@ -43,7 +84,9 @@ const joinOrWait = (
   unit: Unit,
   { joinCity }: ActionLookup
 ): void => {
-  if (joinCity) {
+  const city = dependencies.cityRegistry.getByTile(unit.tile());
+
+  if (joinCity && city !== null && couldFeedAnother(dependencies, city)) {
     unit.action(joinCity);
 
     return;
@@ -61,18 +104,29 @@ export const idleWorker = async (
   unit: Unit,
   actions: ActionLookup
 ): Promise<void> => {
-  if (actions.joinCity) {
+  const tileCity = dependencies.cityRegistry.getByTile(unit.tile());
+
+  if (
+    actions.joinCity &&
+    tileCity !== null &&
+    couldFeedAnother(dependencies, tileCity)
+  ) {
     unit.action(actions.joinCity);
 
     return;
   }
 
-  const tileCity = dependencies.cityRegistry.getByTile(unit.tile()),
-    inOwnCity = tileCity?.player() === player,
+  const inOwnCity = tileCity?.player() === player,
     cities = citiesInReach(dependencies, player, unit),
     path =
-      firstPath(dependencies, unit, cities, (city: City): boolean =>
-        couldJoin(dependencies, unit, city)
+      firstPath(
+        dependencies,
+        unit,
+        cities,
+        (city: City): boolean =>
+          city !== tileCity &&
+          couldJoin(dependencies, unit, city) &&
+          couldFeedAnother(dependencies, city)
       ) ??
       (inOwnCity ? null : firstPath(dependencies, unit, cities, () => true));
 
