@@ -179,7 +179,8 @@ recent moves, and the cities its last turn left in disorder.
 A computer player attacks the cities it knows of: those it has seen, and those a `KnowsCity` rule
 (`Rules/Player/KnowsCity`) says it knows of unseen (`lib/Player/knownCities`). The package registers Civ1's
 (`Rules/Player/knows-city`): a person's cities, once the turns played times the level (0, Chieftain, to 4, Emperor)
-is over 200, so from turn 202 on Warlord, 52 on Emperor, and never on Chieftain.
+is over 200, so from turn 202 on Warlord, 52 on Emperor, and never on Chieftain; and the other computer players'
+cities, from the first turn on every level (`KNOWS_COMPUTER_PLAYERS_CITIES_RULE` in `RuleIds`, for a rule set to hold).
 
 Its Settlers found a city on a site they went looking for, none nearer than 5 squares to another city, or on the
 square they stand on when a `SettlesHere` rule (`Rules/Player/SettlesHere`) says so, asked ahead of any terrain work

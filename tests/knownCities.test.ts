@@ -217,6 +217,8 @@ describe("another computer player's unseen cities (civ-clone/web-renderer#1687)"
       new Peace(player, computers.player(), new Never(), game.rules)
     );
 
+    // Known of all the same: it is the treaty that keeps it off the list.
+    expect(knowsUnseen(dependencies, player, computers)).true;
     expect(knownEnemyCities(dependencies, player)).eql([seen]);
 
     surveyTargets(dependencies, player, memory, civ1Knowledge);
