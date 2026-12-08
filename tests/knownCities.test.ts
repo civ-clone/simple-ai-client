@@ -21,6 +21,7 @@ import { createMemory } from '@civ-clone/base-strategy-ai/lib/Memory';
 import { attackEnemyCity } from '../lib/Unit/assignMission';
 import { expect } from 'chai';
 import { knownEnemyCities } from '../lib/Player/rivals';
+import { knowsUnseen } from '../lib/Player/knownCities';
 import knowsCity from '../Rules/Player/knows-city';
 import surveyTargets from '../lib/Turn/surveyTargets';
 import unitGame from './lib/unitGame';
@@ -112,29 +113,32 @@ describe("a person's unseen cities (civ-clone/web-renderer#174)", (): void => {
         ),
         memory = createMemory();
 
+      // Another computer player's unseen city always is (below).
       expect(knownEnemyCities(dependencies, player)).eql(
-        known ? [unseen, seen] : [seen]
+        known ? [unseen, computers, seen] : [computers, seen]
       );
 
       surveyTargets(dependencies, player, memory, civ1Knowledge);
 
       expect(at(memory.targets.enemyCitiesToAttack).sort()).eql(
-        known ? ['10,1', '3,1'] : ['3,1']
+        known ? ['10,1', '10,3', '3,1'] : ['10,3', '3,1']
       );
-      // Another computer player's unseen city never is.
-      expect(memory.targets.enemyCitiesToAttack).not.include(computers.tile());
     })
   );
 
   it("aren't targets while the computer player is at peace with the person", async (): Promise<void> => {
-    const { dependencies, game, player, unseen } = await setup(Emperor, 52),
+    const { computers, dependencies, game, player, unseen } = await setup(
+        Emperor,
+        52
+      ),
       memory = createMemory();
 
     game.interactions.register(
       new Peace(player, unseen.player(), new Never(), game.rules)
     );
 
-    expect(knownEnemyCities(dependencies, player)).eql([]);
+    // Only the other computer player's, which it is not at peace with.
+    expect(knownEnemyCities(dependencies, player)).eql([computers]);
 
     surveyTargets(dependencies, player, memory, civ1Knowledge);
 
@@ -142,15 +146,14 @@ describe("a person's unseen cities (civ-clone/web-renderer#174)", (): void => {
   });
 
   it('are marched on, across squares the computer player has never seen', async (): Promise<void> => {
-    const { addUnit, dependencies, player, seen, unseen } = await setup(
-        Emperor,
-        52
-      ),
+    const { addUnit, computers, dependencies, player, seen, unseen } =
+        await setup(Emperor, 52),
       memory = createMemory(),
       unit = addUnit(Warrior, 0, 1);
 
     // Only the unseen city is left to go for.
     seen.destroy();
+    computers.destroy();
 
     surveyTargets(dependencies, player, memory, civ1Knowledge);
 
@@ -181,6 +184,50 @@ describe("a person's unseen cities (civ-clone/web-renderer#174)", (): void => {
 
     surveyTargets(dependencies, player, loaded, civ1Knowledge);
 
-    expect(at(loaded.targets.enemyCitiesToAttack)).eql(['3,1']);
+    // The other computer player's unseen city was on the saved board, and nothing has set off for it.
+    expect(at(loaded.targets.enemyCitiesToAttack).sort()).eql(['10,3', '3,1']);
+  });
+});
+
+describe("another computer player's unseen cities (civ-clone/web-renderer#1687)", (): void => {
+  ([Chieftain, Emperor] as (typeof Difficulty)[]).forEach((Level) =>
+    it(`are known of from the first turn on ${Level.name}`, async (): Promise<void> => {
+      const { computers, dependencies, player, seen } = await setup(Level, 1),
+        memory = createMemory();
+
+      expect(knownEnemyCities(dependencies, player)).eql([computers, seen]);
+
+      surveyTargets(dependencies, player, memory, civ1Knowledge);
+
+      expect(at(memory.targets.enemyCitiesToAttack).sort()).eql([
+        '10,3',
+        '3,1',
+      ]);
+    })
+  );
+
+  it("aren't targets while the two are at peace", async (): Promise<void> => {
+    const { computers, dependencies, game, player, seen } = await setup(
+        Chieftain,
+        1
+      ),
+      memory = createMemory();
+
+    game.interactions.register(
+      new Peace(player, computers.player(), new Never(), game.rules)
+    );
+
+    expect(knownEnemyCities(dependencies, player)).eql([seen]);
+
+    surveyTargets(dependencies, player, memory, civ1Knowledge);
+
+    expect(at(memory.targets.enemyCitiesToAttack)).eql(['3,1']);
+  });
+
+  it("aren't known unseen to a person, whose automated units these strategies move", async (): Promise<void> => {
+    const { computers, dependencies, player, seen } = await setup(Chieftain, 1);
+
+    expect(knowsUnseen(dependencies, player, computers)).true;
+    expect(knowsUnseen(dependencies, seen.player(), computers)).false;
   });
 });
