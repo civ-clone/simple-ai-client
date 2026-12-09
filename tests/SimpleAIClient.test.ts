@@ -252,8 +252,7 @@ import governmentPlayerGovernmentChanged from '@civ-clone/civ1-government/Rules/
 import governmentRevolutionTerms from '@civ-clone/civ1-government/Rules/Player/revolution-terms';
 import playerAction from '@civ-clone/civ1-player/Rules/Player/action';
 import playerAdded from '@civ-clone/civ1-player/Rules/Player/added';
-import playerCityCaptured from '@civ-clone/civ1-player/Rules/City/captured';
-import playerCityDestroyed from '@civ-clone/civ1-player/Rules/City/destroyed';
+import playerCityLost from '@civ-clone/civ1-player/Rules/City/lost';
 import playerDefeated from '@civ-clone/civ1-player/Rules/Player/defeated';
 import playerSpawn from '@civ-clone/civ1-player/Rules/Player/spawn';
 import playerTileImprovementBuilt from '@civ-clone/civ1-player/Rules/TileImprovement/built';
@@ -784,8 +783,7 @@ describe('SimpleAIClient', (): void => {
     ...governmentRevolutionTerms(),
     ...playerAction(),
     ...playerAdded(),
-    ...playerCityCaptured(cityRegistry, ruleRegistry),
-    ...playerCityDestroyed(cityRegistry, ruleRegistry),
+    ...playerCityLost(cityRegistry, ruleRegistry),
     ...playerDefeated(currentPlayerRegistry, playerRegistry),
     ...playerSpawn(ruleRegistry),
     ...playerTileImprovementBuilt(playerRegistry, playerWorldRegistry),

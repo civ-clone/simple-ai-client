@@ -1,6 +1,5 @@
-import captured from './Rules/City/captured';
+import lost from './Rules/City/lost';
 import settlesHere from './Rules/Player/settles-here';
-import destroyed from './Rules/City/destroyed';
 import defeated from './Rules/Unit/defeated';
 import knowsCity from './Rules/Player/knows-city';
 import { Game, defaultGame } from '@civ-clone/core-game';
@@ -8,7 +7,7 @@ import listenForGovernments from './lib/Events/governmentAvailable';
 
 export const register = (game: Game): void => {
   game.rules.register(
-    ...captured(game.units, game.clients),
+    ...lost(game.clients),
     ...settlesHere(
       game.difficulty,
       game.clients,
@@ -18,7 +17,6 @@ export const register = (game: Game): void => {
       game.terrainFeatures
     ),
     ...defeated(game.units, game.clients),
-    ...destroyed(game.units, game.clients),
     ...knowsCity(game.turn, game.difficulty, game.clients)
   );
 
