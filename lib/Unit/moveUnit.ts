@@ -252,6 +252,11 @@ export const moveUnit = async (
     // The places a ship has looked for a way along the coast to (`coastalPath`), once each.
     alongCoast = new Set<Tile>();
 
+  // Whoever the ruleset has a unit meet for standing where it is (`Meets`) is met before the unit does anything: a
+  //  unit that ended its last turn beside them would otherwise act first (civ-clone/web-renderer#733). The players
+  //  with a unit next door are still met only once it has moved.
+  await canNegotiate(dependencies, player, unit, { addedOnly: true });
+
   while (unit.active() && unit.moves().value() >= 0.1) {
     if (loopCheck++ > 1e3) {
       console.log('SimpleAIClient#moveUnit: loopCheck: aborting');

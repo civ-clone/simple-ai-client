@@ -22,6 +22,11 @@ export declare const handleNegotiation: (
 export declare const canNegotiate: (
   dependencies: Dependencies,
   player: Player,
-  unit: Unit
+  unit: Unit,
+  {
+    addedOnly,
+  }?: {
+    addedOnly?: boolean | undefined;
+  }
 ) => Promise<void>;
 export default canNegotiate;
