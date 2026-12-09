@@ -11,7 +11,9 @@ import Resolution from '@civ-clone/core-diplomacy/Proposal/Resolution';
 import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import Unit from '@civ-clone/core-unit/Unit';
 import mayNegotiate from '@civ-clone/library-diplomacy/lib/mayNegotiate';
-import playersMet from '@civ-clone/library-diplomacy/lib/playersMet';
+import playersMet, {
+  playersAdded,
+} from '@civ-clone/library-diplomacy/lib/playersMet';
 
 declare global {
   interface ChoiceMetaDataMap {
@@ -150,31 +152,18 @@ export const handleNegotiation = async (
   return negotiation;
 };
 
-// Whether a person plays `player`: anyone whose client isn't a computer player's.
-const isPerson = (dependencies: Dependencies, player: Player): boolean => {
-  try {
-    return !(
-      dependencies.clientRegistry.getByPlayer(player) instanceof AIClient
-    );
-  } catch (e) {
-    return false;
-  }
-};
-
 // Negotiates, one after another, with each other player `unit` meets where it stands (`playersMet`: those with a unit
-//  next to it, and whoever the ruleset adds) and that may negotiate with `player` now. With `peopleOnly`, only with
-//  the people among them.
+//  next to it, and whoever the ruleset adds) and that may negotiate with `player` now. With `addedOnly`, only with
+//  those the ruleset adds (`playersAdded`): who a unit meets for standing where it is, before it has moved.
 export const canNegotiate = async (
   dependencies: Dependencies,
   player: Player,
   unit: Unit,
-  { peopleOnly = false }: { peopleOnly?: boolean } = {}
+  { addedOnly = false }: { addedOnly?: boolean } = {}
 ): Promise<void> => {
-  const met = playersMet(
-    unit,
-    dependencies.unitRegistry,
-    dependencies.ruleRegistry
-  ).filter((other) => !peopleOnly || isPerson(dependencies, other));
+  const met = addedOnly
+    ? playersAdded(unit, dependencies.ruleRegistry)
+    : playersMet(unit, dependencies.unitRegistry, dependencies.ruleRegistry);
 
   if (met.length === 0) {
     return;

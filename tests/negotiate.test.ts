@@ -123,7 +123,7 @@ describe('canNegotiate (civ-clone/web-renderer#733)', (): void => {
   // A unit of a computer player's with a person's unit and another computer player's next to it, under no rules but
   //  those given, so every meeting is left at once. Answers who was met, in order.
   const meetAround = async (
-    options: { peopleOnly?: boolean } | undefined,
+    options: { addedOnly?: boolean } | undefined,
     ...rules: Meets[]
   ): Promise<{ met: Player[]; person: Player; computer: Player }> => {
     const ruleRegistry = new RuleRegistry(),
@@ -190,10 +190,16 @@ describe('canNegotiate (civ-clone/web-renderer#733)', (): void => {
     expect(met[1] === computer).true;
   });
 
-  it('meets only the people among them when asked to', async (): Promise<void> => {
-    const { met, person } = await meetAround({ peopleOnly: true });
+  it('meets only the players the ruleset adds when asked to, and nobody with no rule', async (): Promise<void> => {
+    const ruleRegistry = new RuleRegistry(),
+      added = new Player(ruleRegistry),
+      { met } = await meetAround(
+        { addedOnly: true },
+        new Meets(new Effect((): Player[] => [added]))
+      );
 
-    expect(only(met, person)).true;
+    expect(only(met, added)).true;
+    expect((await meetAround({ addedOnly: true })).met.length).equal(0);
   });
 
   it('meets the players the ruleset adds too (`Meets`)', async (): Promise<void> => {

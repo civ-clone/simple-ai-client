@@ -24,9 +24,9 @@ export declare const canNegotiate: (
   player: Player,
   unit: Unit,
   {
-    peopleOnly,
+    addedOnly,
   }?: {
-    peopleOnly?: boolean | undefined;
+    addedOnly?: boolean | undefined;
   }
 ) => Promise<void>;
 export default canNegotiate;
