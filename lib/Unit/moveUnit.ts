@@ -443,6 +443,13 @@ export const moveUnit = async (
 
       return;
     }
+
+    // Between one step and the next, as before the first: a unit with moves to spare that has come beside whoever
+    //  the ruleset has it meet there talks before it steps again (civ-clone/web-renderer#733). The players with a
+    //  unit next door are still met once the moves are made.
+    if (!unit.destroyed()) {
+      await canNegotiate(dependencies, player, unit, { addedOnly: true });
+    }
   }
 
   await canNegotiate(dependencies, player, unit);

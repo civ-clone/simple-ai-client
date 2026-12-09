@@ -1,5 +1,7 @@
 import unitGame from './lib/unitGame';
 import Action from '@civ-clone/core-unit/Action';
+import Effect from '@civ-clone/core-rule/Effect';
+import Meets from '@civ-clone/library-diplomacy/Rules/Unit/Meets';
 import { Monarchy } from '@civ-clone/civ1-government/Governments';
 import { Warrior } from '@civ-clone/civ1-unit/Units';
 import civ1Knowledge from '../lib/Civ1/knowledge';
@@ -165,6 +167,48 @@ describe('moveUnit', (): void => {
     await moveUnit(dependencies, player, memory, civ1Knowledge, warrior);
 
     expect(taken).to.deep.equal(['Move', 'Move', 'Move', 'NoOrders']);
+  });
+
+  it('should ask who the ruleset has the unit meet before its first step and between each step and the next (civ-clone/web-renderer#733)', async (): Promise<void> => {
+    const { addUnit, dependencies, player } = await unitGame(
+        '84G',
+        7,
+        12,
+        Monarchy
+      ),
+      warrior = addUnit(Warrior, 5, 3),
+      memory = dependencies.memoryRegistry.memoryFor(player),
+      action = warrior.action.bind(warrior),
+      // What had been done each time the ruleset was asked who the unit meets.
+      taken: string[] = [],
+      asked: string[] = [];
+
+    // Steps with no path to follow, each giving the unit its move back, so it takes several in the one turn.
+    warrior.action = (step: Action, ...args: any[]): void => {
+      taken.push(step.constructor.name);
+      action(step, ...args);
+
+      if (step.constructor.name !== 'NoOrders') {
+        warrior.moves().set(1);
+        warrior.setActive(true);
+      }
+    };
+
+    dependencies.ruleRegistry.register(
+      new Meets(
+        new Effect((): Player[] => {
+          asked.push(taken.join(','));
+
+          return [];
+        })
+      )
+    );
+
+    await moveUnit(dependencies, player, memory, civ1Knowledge, warrior);
+
+    expect(taken).to.deep.equal(['Move', 'Move', 'Move', 'NoOrders']);
+    // Before anything, and after each step that left it free to take another: the third stood it down.
+    expect(asked).to.deep.equal(['', 'Move', 'Move,Move']);
   });
 
   describe('stopIfBlocked', (): void => {
