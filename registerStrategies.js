@@ -35,6 +35,7 @@ const PreventDisorder_1 = require("./Strategies/City/PreventDisorder");
 const AirWar_1 = require("./Strategies/Unit/AirWar");
 const NavalWar_1 = require("./Strategies/Unit/NavalWar");
 const RetreatToHeal_1 = require("./Strategies/Unit/RetreatToHeal");
+const MeetWhereStanding_1 = require("./Strategies/Turn/MeetWhereStanding");
 const ReviewCities_1 = require("./Strategies/Turn/ReviewCities");
 const SpendTreasury_1 = require("./Strategies/City/SpendTreasury");
 const StandDown_1 = require("./Strategies/Unit/StandDown");
@@ -72,6 +73,8 @@ const createStrategies = (dependencies, civ1 = knowledge_1.default, victoryDepen
         // `BeforeTurn`, all of them in turn. What the disorder policy notes of the player's cities comes first, before
         //  anything changes them (a revolution, their workers).
         new NoteDisorder_1.default(dependencies, knowledge, disorder_1.default),
+        // Talks held as the turn starts can bring peace or war, so before the targets are surveyed.
+        new MeetWhereStanding_1.default(dependencies, knowledge),
         new SurveyTargets_1.default(dependencies, knowledge),
         new ReviewCities_1.default(dependencies, knowledge),
         new WakeCarrierAircraft_1.default(dependencies, knowledge),

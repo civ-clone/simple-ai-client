@@ -47,6 +47,7 @@ import PreventDisorder from './Strategies/City/PreventDisorder';
 import AirWar from './Strategies/Unit/AirWar';
 import NavalWar from './Strategies/Unit/NavalWar';
 import RetreatToHeal from './Strategies/Unit/RetreatToHeal';
+import MeetWhereStanding from './Strategies/Turn/MeetWhereStanding';
 import ReviewCities from './Strategies/Turn/ReviewCities';
 import SpendTreasury from './Strategies/City/SpendTreasury';
 import StandDown from './Strategies/Unit/StandDown';
@@ -104,6 +105,8 @@ export const createStrategies = (
     // `BeforeTurn`, all of them in turn. What the disorder policy notes of the player's cities comes first, before
     //  anything changes them (a revolution, their workers).
     new NoteDisorder(dependencies, knowledge, civ1DisorderPolicy),
+    // Talks held as the turn starts can bring peace or war, so before the targets are surveyed.
+    new MeetWhereStanding(dependencies, knowledge),
     new SurveyTargets(dependencies, knowledge),
     new ReviewCities(dependencies, knowledge),
     new WakeCarrierAircraft(dependencies, knowledge),

@@ -187,4 +187,26 @@ export const canNegotiate = async (
     );
 };
 
+// Negotiates with whoever the ruleset has each of `player`'s units meet where it stands (`playersAdded`), one unit
+//  after another, as a turn starts: every unit, fortified or sentried as well as those about to move, so that one that
+//  stands still still meets those the ruleset says it does (civ-clone/web-renderer#1801). With no `Meets` rule, nobody.
+export const meetWhereStanding = async (
+  dependencies: Dependencies,
+  player: Player
+): Promise<void> => {
+  for (const unit of dependencies.unitRegistry.getByPlayer(player)) {
+    if (unit.destroyed()) {
+      continue;
+    }
+
+    // A rule that throws is reported, and the other units still meet whoever they meet: thrown, it would end the
+    //  player's turn before any unit had moved.
+    try {
+      await canNegotiate(dependencies, player, unit, { addedOnly: true });
+    } catch (error) {
+      console.error(error);
+    }
+  }
+};
+
 export default canNegotiate;
