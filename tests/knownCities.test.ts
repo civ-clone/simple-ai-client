@@ -14,6 +14,7 @@ import { Warrior } from '@civ-clone/civ1-unit/Units';
 import Never from '@civ-clone/core-diplomacy/Expiries/Never';
 import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
 import Player from '@civ-clone/core-player/Player';
+import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Tile from '@civ-clone/core-world/Tile';
 import civ1Knowledge from '../lib/Civ1/knowledge';
@@ -43,6 +44,10 @@ const setup = async (Level: typeof Difficulty, turn: number) => {
       game.playerWorlds.register(new PlayerWorld(other, world));
       game.playerWorlds.getByPlayer(other).register(...world.entries());
       game.playerGovernments.getByPlayer(other).set(new Despotism());
+      // What a new city can build is read from it (civ1-unit's `city/created` rules, civ-clone/civ1-unit#84).
+      game.playerResearch.register(
+        new PlayerResearch(other, game.advances, game.rules)
+      );
 
       return other;
     }),
