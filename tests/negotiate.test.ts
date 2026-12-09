@@ -285,4 +285,52 @@ describe('meetWhereStanding (civ-clone/web-renderer#1801)', (): void => {
     expect(met[0] === others[0]).true;
     expect(met[1] === others[1]).true;
   });
+
+  it('goes on to the next unit when a rule throws for one, and reports it', async (): Promise<void> => {
+    const ruleRegistry = new RuleRegistry(),
+      player = new Player(ruleRegistry),
+      asked: Unit[] = [],
+      units = [0, 1].map(
+        () =>
+          ({
+            destroyed: () => false,
+            player: () => player,
+          } as unknown as Unit)
+      ),
+      reported: unknown[] = [],
+      consoleError = console.error;
+
+    ruleRegistry.register(
+      new Meets(
+        new Effect((unit: Unit): Player[] => {
+          asked.push(unit);
+
+          if (unit === units[0]) {
+            throw new Error('a broken rule');
+          }
+
+          return [];
+        })
+      )
+    );
+
+    console.error = (error: unknown): void => {
+      reported.push(error);
+    };
+
+    try {
+      await meetWhereStanding(
+        {
+          ruleRegistry,
+          unitRegistry: { getByPlayer: () => units },
+        } as unknown as Dependencies,
+        player
+      );
+    } finally {
+      console.error = consoleError;
+    }
+
+    expect(asked.length).equal(2);
+    expect(reported.length).equal(1);
+  });
 });

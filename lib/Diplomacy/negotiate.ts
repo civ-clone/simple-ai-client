@@ -195,8 +195,16 @@ export const meetWhereStanding = async (
   player: Player
 ): Promise<void> => {
   for (const unit of dependencies.unitRegistry.getByPlayer(player)) {
-    if (!unit.destroyed()) {
+    if (unit.destroyed()) {
+      continue;
+    }
+
+    // A rule that throws is reported, and the other units still meet whoever they meet: thrown, it would end the
+    //  player's turn before any unit had moved.
+    try {
       await canNegotiate(dependencies, player, unit, { addedOnly: true });
+    } catch (error) {
+      console.error(error);
     }
   }
 };
