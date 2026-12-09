@@ -8,6 +8,7 @@ import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import {
   MOST_UNANSWERED,
   canNegotiate,
+  meetWhereStanding,
   choosers,
   handleNegotiation,
 } from '../lib/Diplomacy/negotiate';
@@ -221,5 +222,67 @@ describe('canNegotiate (civ-clone/web-renderer#733)', (): void => {
     );
 
     expect(met.length).equal(0);
+  });
+});
+
+describe('meetWhereStanding (civ-clone/web-renderer#1801)', (): void => {
+  class Computer extends AIClient {
+    async takeTurn(): Promise<void> {}
+  }
+
+  it('meets, for each of the player’s units still in the game, whoever the ruleset has it meet where it stands', async (): Promise<void> => {
+    const ruleRegistry = new RuleRegistry(),
+      named = (): Player =>
+        Object.assign(new Player(ruleRegistry), {
+          civilization: () => ({ sourceClass: () => ({ name: 'Any' }) }),
+        }) as Player,
+      player = named(),
+      others = [named(), named(), named()],
+      met: Player[] = [],
+      choose = async (
+        meta: ChoiceMeta<'negotiation.next-step'>
+      ): Promise<IAction> => meta.choices()[0].value(),
+      // Each unit meets the player of the same index; the last is destroyed.
+      units = others.map(
+        (other, index) =>
+          ({
+            other,
+            destroyed: () => index === 2,
+            player: () => player,
+            tile: () => ({ getNeighbours: () => [] }),
+          } as unknown as Unit)
+      );
+
+    ruleRegistry.register(
+      new Meets(
+        new Effect((unit: Unit): Player[] => [
+          (unit as unknown as { other: Player }).other,
+        ])
+      )
+    );
+
+    await meetWhereStanding(
+      {
+        ruleRegistry,
+        clientRegistry: {
+          getByPlayer: (of: Player) =>
+            Object.assign(new Computer(of), { chooseFromList: choose }),
+        },
+        interactionRegistry: {
+          getByPlayers: () => [],
+          register: (negotiation: Negotiation) =>
+            met.push(negotiation.players()[1]),
+        },
+        turn: { value: () => 1 },
+        unitRegistry: {
+          getByPlayer: (of: Player) => (of === player ? units : []),
+        },
+      } as unknown as Dependencies,
+      player
+    );
+
+    expect(met.length).equal(2);
+    expect(met[0] === others[0]).true;
+    expect(met[1] === others[1]).true;
   });
 });

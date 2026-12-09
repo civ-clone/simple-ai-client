@@ -29,4 +29,8 @@ export declare const canNegotiate: (
     addedOnly?: boolean | undefined;
   }
 ) => Promise<void>;
+export declare const meetWhereStanding: (
+  dependencies: Dependencies,
+  player: Player
+) => Promise<void>;
 export default canNegotiate;
