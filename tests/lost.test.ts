@@ -84,6 +84,22 @@ describe('City:lost', (): void => {
       workedTileRegistry
     );
 
+    // What each client is told of it.
+    const told: [SimpleAIClient, City, Player | null, boolean][] = [];
+
+    [loser, capturer].forEach((client: SimpleAIClient): void => {
+      const cityLost = client.cityLost.bind(client);
+
+      client.cityLost = (
+        lostCity: City,
+        by: Player | null,
+        destroyed: boolean
+      ): void => {
+        told.push([client, lostCity, by, destroyed]);
+        cityLost(lostCity, by, destroyed);
+      };
+    });
+
     ruleRegistry.register(
       new Captured(
         new Effect((captured: City): void => {
@@ -95,6 +111,8 @@ describe('City:lost', (): void => {
     );
     razed.capture(capturer.player());
 
+    // Once, to the old owner, as destroyed by the capturer: to avenge.
+    expect(told).to.deep.equal([[loser, razed, capturer.player(), true]]);
     expect(citiesToLiberate(loser)).to.deep.equal([city.tile()]);
     expect(citiesToLiberate(capturer)).to.deep.equal([]);
   });
