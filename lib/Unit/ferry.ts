@@ -64,14 +64,14 @@ const landingFor = (
       .filter(
         (tile: Tile): boolean =>
           tile.isWater() &&
-          // Not water the rules keep the ship out of (`CanEnter`, civ-clone/web-renderer#1897).
-          mayEnter(ship, tile, dependencies.ruleRegistry) &&
           tile
             .getNeighbours()
             .some(
               (neighbour: Tile): boolean =>
                 landmass.has(neighbour) && isFree(neighbour, tile)
-            )
+            ) &&
+          // Not water the rules keep the ship out of (`CanEnter`, civ-clone/web-renderer#1897).
+          mayEnter(ship, tile, dependencies.ruleRegistry)
       )
       .sort(
         (a: Tile, b: Tile): number =>
@@ -245,8 +245,17 @@ const ferryTurn = async (
     // Nowhere to land them, or already there and not unloaded (`unloadTransport` comes first): not to wait there for
     //  ever.
     if (!landing || landing === ship.tile()) {
-      // Nowhere to land them: they give up their plans and go ashore where they can.
-      cargo.forEach((unit: Unit): void => dropPassenger(memory, unit));
+      // Nowhere to land those bound for `target`: they give up their plans, and the island they set out from, so that
+      //  they can go ashore where they can, home included, rather than ride aboard for ever. Passengers bound elsewhere
+      //  keep theirs, for the ship's next landing.
+      cargo
+        .filter(
+          (unit: Unit): boolean => passengers.get(unit)?.target === target
+        )
+        .forEach((unit: Unit): void => {
+          dropPassenger(memory, unit);
+          overseasStateFor(memory).origins.delete(unit);
+        });
 
       return false;
     }
