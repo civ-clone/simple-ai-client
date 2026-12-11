@@ -41,6 +41,10 @@ class TravelOverseas extends AIStrategy_1.default {
                     .find((action) => action instanceof Actions_1.Disembark);
             if (disembark) {
                 unit.action(disembark);
+                // Ashore: where it set out from no longer matters.
+                if (!isAtSea(unit)) {
+                    (0, overseas_1.overseasStateFor)(memory).origins.delete(unit);
+                }
             }
             if (unit.active() && unit.moves().value() > 0) {
                 (0, orders_1.noOrders)(this.dependencies(), unit);

@@ -66,6 +66,11 @@ export class TravelOverseas extends AIStrategy {
 
       if (disembark) {
         unit.action(disembark);
+
+        // Ashore: where it set out from no longer matters.
+        if (!isAtSea(unit)) {
+          overseasStateFor(memory).origins.delete(unit);
+        }
       }
 
       if (unit.active() && unit.moves().value() > 0) {

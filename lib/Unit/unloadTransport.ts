@@ -160,9 +160,10 @@ export const unloadTransport = (
   landings.forEach((tiles: Tile[], passenger: Unit): void => {
     ashore.set(passenger, { turn, landings: tiles });
 
+    // The island it set out from is kept until it's ashore (`TravelOverseas`): one that can't step off this turn isn't
+    //  to land back there the next.
     if (tiles.length > 0) {
       dropPassenger(memory, passenger);
-      overseasStateFor(memory).origins.delete(passenger);
 
       return;
     }

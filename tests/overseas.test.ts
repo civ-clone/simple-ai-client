@@ -507,11 +507,21 @@ describe('overseas (civ-clone/web-renderer#211, #374)', (): void => {
       expect(
         landingsAfterUnload(dependencies, cargo)!.map((tile) => tile.x())
       ).to.deep.equal([8, 8, 8]);
+      // Kept until it's ashore, in case it can't step off this turn.
+      expect(overseasStateFor(memory).origins.has(cargo)).true;
+
+      // Next turn, the unload forgotten: still not back home.
+      game.turn.increment();
+      cargo.moves().set(1);
+      cargo.setActive(true);
+
+      expect(landingsAfterUnload(dependencies, cargo)).null;
 
       await turn(cargo);
 
       expect(cargo.tile().x()).to.equal(8);
       expect(game.transports.hasUnit(cargo)).false;
+      expect(overseasStateFor(memory).origins.has(cargo)).false;
     });
   });
 
