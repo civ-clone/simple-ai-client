@@ -13,7 +13,7 @@ import TransformTerrain from '@civ-clone/base-unit-action-transform-terrain/Tran
 import Unit from '@civ-clone/core-unit/Unit';
 import { expect } from 'chai';
 import { terrainConversions } from '@civ-clone/base-unit-action-transform-terrain/lib/conversion';
-import unitGame from './lib/unitGame';
+import unitGame, { keepFeatures } from './lib/unitGame';
 
 //   01234
 // 0 GGPPO
@@ -47,8 +47,12 @@ describe('terrain read from the rule set (L24)', (): void => {
   });
 
   it('should offer a transform only where the rule set converts the terrain, and the player has a unit that can do it', async (): Promise<void> => {
-    const setup = await unitGame(MAP, 3, 5, Monarchy),
-      city = setup.addCity(1, 1, 1);
+    const setup = await unitGame(MAP, 3, 5, Monarchy);
+
+    // Without the features `civ1-world` places, such as Grassland's shields, so the city's food is the map's.
+    keepFeatures(setup);
+
+    const city = setup.addCity(1, 1, 1);
 
     // Civ1: no conversion by a transform, so nothing is offered, whoever the player has.
     setup.addUnit(Settlers, 1, 1, city);

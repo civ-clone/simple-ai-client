@@ -18,13 +18,14 @@ import terrainWork, {
   chooseTerrainJob,
   terrainJobs,
 } from '@civ-clone/base-strategy-terrain-work/lib/Unit/terrainWork';
+import Government from '@civ-clone/core-government/Government';
 import Terrain from '@civ-clone/core-terrain/Terrain';
 import TerrainFeature from '@civ-clone/core-terrain-feature/TerrainFeature';
 import Effect from '@civ-clone/core-rule/Effect';
 import PollutionConcern from '@civ-clone/base-leader-personality/Rules/Player/PollutionConcern';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import WorkedTile from '@civ-clone/core-city/WorkedTile';
-import unitGame, { UnitGame, at } from './lib/unitGame';
+import unitGame, { UnitGame, at, keepFeatures } from './lib/unitGame';
 import Tile from '@civ-clone/core-world/Tile';
 import TileImprovement from '@civ-clone/core-tile-improvement/TileImprovement';
 import { civ1TerrainPolicy } from '../lib/Civ1/terrain';
@@ -74,17 +75,15 @@ const build = (
 // A city at 1,1 working the Plains at 2,0, which can't be irrigated: no water beside it.
 const MAP = '2G2PO2GPHO4GO';
 
-// Takes away every feature `civ1-world` rolled at random for the tiles of `setup`'s map, but those the map gives,
-//  listed as `x,y`: the tests then don't depend on the roll.
-const keepFeatures = ({ game, world }: UnitGame, ...keep: string[]): void =>
-  world
-    .entries()
-    .filter((tile: Tile): boolean => !keep.includes(`${tile.x()},${tile.y()}`))
-    .forEach((tile: Tile): void =>
-      game.terrainFeatures.unregister(
-        ...game.terrainFeatures.getByTerrain(tile.terrain())
-      )
-    );
+// A game on `MAP`, with none of the features `civ1-world` places, such as special resources and Grassland's shields: what the tests
+//  expect of `MAP` comes from its terrain alone.
+const mapGame = async (government: typeof Government): Promise<UnitGame> => {
+  const setup = await unitGame(MAP, 3, 5, government);
+
+  keepFeatures(setup);
+
+  return setup;
+};
 
 // The names of the jobs the Civ1 policy offers on the tile at `x`, `y`.
 const jobNamesAt = (setup: UnitGame, x: number, y: number): string[] =>
@@ -136,8 +135,8 @@ const doJob = (setup: UnitGame, improvement: string, tile: Tile): void => {
 
 describe('TerrainWork', (): void => {
   it("should value Civ1's improvements by what they add to a tile under the player's government", async (): Promise<void> => {
-    const despotism = await unitGame(MAP, 3, 5, Despotism),
-      monarchy = await unitGame(MAP, 3, 5, Monarchy);
+    const despotism = await mapGame(Despotism),
+      monarchy = await mapGame(Monarchy);
 
     [despotism, monarchy].forEach((setup) => setup.addCity(1, 1, 1));
 
@@ -183,7 +182,7 @@ describe('TerrainWork', (): void => {
   });
 
   it('should value a railroad on a road once the player has the Railroad advance, by half of each yield before Despotism takes its 1', async (): Promise<void> => {
-    const setup = await unitGame(MAP, 3, 5, Despotism);
+    const setup = await mapGame(Despotism);
 
     setup.addCity(1, 1, 1);
     build(
@@ -220,7 +219,7 @@ describe('TerrainWork', (): void => {
   });
 
   it("should value a railroad by the trade it adds before the Republic's bonus", async (): Promise<void> => {
-    const setup = await unitGame(MAP, 3, 5, Republic);
+    const setup = await mapGame(Republic);
 
     setup.addCity(1, 1, 1);
     build(setup, new Road(setup.world.get(0, 1)));
@@ -265,7 +264,7 @@ describe('TerrainWork', (): void => {
   });
 
   it('should choose the job worth most for the turns it takes, that the worker could do there', async (): Promise<void> => {
-    const setup = await unitGame(MAP, 3, 5, Despotism),
+    const setup = await mapGame(Despotism),
       city = setup.addCity(1, 1, 1),
       settlers = setup.addUnit(Settlers, 0, 0, city),
       job = chooseTerrainJob(
@@ -285,7 +284,7 @@ describe('TerrainWork', (): void => {
   });
 
   it('should not have two workers claim the same tile', async (): Promise<void> => {
-    const setup = await unitGame(MAP, 3, 5, Despotism),
+    const setup = await mapGame(Despotism),
       city = setup.addCity(1, 1, 1),
       memory = memoryRegistryInstance.memoryFor(setup.player),
       first = setup.addUnit(Settlers, 0, 0, city),
@@ -307,7 +306,7 @@ describe('TerrainWork', (): void => {
   });
 
   it('should walk Settlers with no city site to their job, do it, and go on to the next', async (): Promise<void> => {
-    const setup = await unitGame(MAP, 3, 5, Despotism),
+    const setup = await mapGame(Despotism),
       city = setup.addCity(1, 1, 1),
       settlers = setup.addUnit(Settlers, 0, 0, city),
       plains = setup.world.get(3, 0),
@@ -341,7 +340,7 @@ describe('TerrainWork', (): void => {
   });
 
   it('should keep Settlers for a city site they can reach, until the player wants a terrain worker', async (): Promise<void> => {
-    const setup = await unitGame(MAP, 3, 5, Despotism),
+    const setup = await mapGame(Despotism),
       city = setup.addCity(1, 1, 1),
       settlers = setup.addUnit(Settlers, 0, 0, city),
       memory = memoryRegistryInstance.memoryFor(setup.player),
@@ -380,7 +379,7 @@ describe('TerrainWork', (): void => {
   });
 
   it('should send Settlers with no city site they can reach to a terrain job', async (): Promise<void> => {
-    const setup = await unitGame(MAP, 3, 5, Despotism),
+    const setup = await mapGame(Despotism),
       city = setup.addCity(1, 1, 1),
       settlers = setup.addUnit(Settlers, 0, 0, city),
       memory = memoryRegistryInstance.memoryFor(setup.player);
@@ -421,7 +420,7 @@ describe('TerrainWork', (): void => {
   });
 
   it('should forget the path to a job that is no longer worth doing', async (): Promise<void> => {
-    const setup = await unitGame(MAP, 3, 5, Despotism),
+    const setup = await mapGame(Despotism),
       city = setup.addCity(1, 1, 1),
       settlers = setup.addUnit(Settlers, 0, 0, city),
       memory = memoryRegistryInstance.memoryFor(setup.player),
@@ -458,7 +457,7 @@ describe('TerrainWork', (): void => {
   });
 
   it('should send a worker standing on its job tile, not yet at work, to settle a site that comes within reach', async (): Promise<void> => {
-    const setup = await unitGame(MAP, 3, 5, Despotism),
+    const setup = await mapGame(Despotism),
       city = setup.addCity(1, 1, 1),
       settlers = setup.addUnit(Settlers, 0, 0, city),
       memory = memoryRegistryInstance.memoryFor(setup.player);

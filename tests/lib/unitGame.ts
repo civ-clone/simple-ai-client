@@ -190,4 +190,20 @@ export const paces = (tiles: Tile[] | string[]): boolean =>
       i >= 2 && tile === tiles[i - 2] && tile !== tiles[i - 1]
   );
 
+// Takes away every feature `civ1-world` placed on the tiles of `setup`'s map, such as special resources and
+//  Grassland's shields, but on the tiles listed as `x,y`: what a test expects then comes from the map's terrain and
+//  the features it keeps.
+export const keepFeatures = (
+  { game, world }: UnitGame,
+  ...keep: string[]
+): void =>
+  world
+    .entries()
+    .filter((tile: Tile): boolean => !keep.includes(`${tile.x()},${tile.y()}`))
+    .forEach((tile: Tile): void =>
+      game.terrainFeatures.unregister(
+        ...game.terrainFeatures.getByTerrain(tile.terrain())
+      )
+    );
+
 export default unitGame;
