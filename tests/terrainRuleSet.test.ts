@@ -47,8 +47,18 @@ describe('terrain read from the rule set (L24)', (): void => {
   });
 
   it('should offer a transform only where the rule set converts the terrain, and the player has a unit that can do it', async (): Promise<void> => {
-    const setup = await unitGame(MAP, 3, 5, Monarchy),
-      city = setup.addCity(1, 1, 1);
+    const setup = await unitGame(MAP, 3, 5, Monarchy);
+
+    // Without the special resources `civ1-world` places, such as Grassland's shields, so the city's food is the map's.
+    setup.world
+      .entries()
+      .forEach((tile: Tile): void =>
+        setup.game.terrainFeatures.unregister(
+          ...setup.game.terrainFeatures.getByTerrain(tile.terrain())
+        )
+      );
+
+    const city = setup.addCity(1, 1, 1);
 
     // Civ1: no conversion by a transform, so nothing is offered, whoever the player has.
     setup.addUnit(Settlers, 1, 1, city);
