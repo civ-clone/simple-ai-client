@@ -25,7 +25,7 @@ import Effect from '@civ-clone/core-rule/Effect';
 import PollutionConcern from '@civ-clone/base-leader-personality/Rules/Player/PollutionConcern';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import WorkedTile from '@civ-clone/core-city/WorkedTile';
-import unitGame, { UnitGame, at } from './lib/unitGame';
+import unitGame, { UnitGame, at, keepFeatures } from './lib/unitGame';
 import Tile from '@civ-clone/core-world/Tile';
 import TileImprovement from '@civ-clone/core-tile-improvement/TileImprovement';
 import { civ1TerrainPolicy } from '../lib/Civ1/terrain';
@@ -75,19 +75,7 @@ const build = (
 // A city at 1,1 working the Plains at 2,0, which can't be irrigated: no water beside it.
 const MAP = '2G2PO2GPHO4GO';
 
-// Takes away every feature `civ1-world` rolled at random for the tiles of `setup`'s map, but those the map gives,
-//  listed as `x,y`: the tests then don't depend on the roll.
-const keepFeatures = ({ game, world }: UnitGame, ...keep: string[]): void =>
-  world
-    .entries()
-    .filter((tile: Tile): boolean => !keep.includes(`${tile.x()},${tile.y()}`))
-    .forEach((tile: Tile): void =>
-      game.terrainFeatures.unregister(
-        ...game.terrainFeatures.getByTerrain(tile.terrain())
-      )
-    );
-
-// A game on `MAP`, with none of the special resources `civ1-world` places, such as Grassland's shields: what the tests
+// A game on `MAP`, with none of the features `civ1-world` places, such as special resources and Grassland's shields: what the tests
 //  expect of `MAP` comes from its terrain alone.
 const mapGame = async (government: typeof Government): Promise<UnitGame> => {
   const setup = await unitGame(MAP, 3, 5, government);

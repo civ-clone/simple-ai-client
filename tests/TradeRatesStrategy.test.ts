@@ -289,7 +289,7 @@ describe('TradeRates', (): void => {
     expect(rates(setup)).to.equal('40/40/20');
   });
 
-  it('should add a luxury, and calm the city with it, when Entertainers alone would starve it', async (): Promise<void> => {
+  it('should add luxuries a step a turn, and calm the city with them, when Entertainers alone would starve it', async (): Promise<void> => {
     // A city of 6 with a Temple has two unhappy citizens (a computer player's first three are born content, and the
     //  Temple keeps one more so). Without irrigation, a second Entertainer would leave it short of food
     //  (`PreventDisorder`'s `food`), and one isn't enough at 10% or 20% luxuries. At 30% it is: with one Entertainer
