@@ -22,8 +22,10 @@ import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import { continentOf } from '../City/explorers';
+import { freeLanding } from './unloadTransport';
 import moveUnit from './moveUnit';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
+import { canEnter } from '@civ-clone/core-unit/Rules/CanEnter';
 import reachableTiles from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
 
 interface Ferry {
@@ -35,7 +37,9 @@ interface Ferry {
 const loading = new WeakMap<Unit, number>();
 
 // The water tile `ship` can reach that's beside `landmass`, nearest `target`, if any: beside a tile its passengers can
-//  step on to, with no other player's city or units on it (civ-clone/web-renderer#374), when `free` says so.
+//  step on to, with no other player's city or units on it (civ-clone/web-renderer#374), when `free` says so. That's
+//  `unloadTransport`'s own `freeLanding`, so the player's own city counts, and the ship doesn't make for a coast where
+//  its cargo won't be unloaded (civ-clone/web-renderer#1620).
 const landingFor = (
   dependencies: Dependencies,
   ship: Unit,
@@ -45,17 +49,15 @@ const landingFor = (
 ): Tile | null => {
   const reachable = reachableTiles(ship),
     isFree = (tile: Tile): boolean =>
-      !free ||
-      (dependencies.cityRegistry.getByTile(tile) === null &&
-        dependencies.unitRegistry
-          .getByTile(tile)
-          .every((unit: Unit): boolean => unit.player() === ship.player()));
+      !free || freeLanding(dependencies, ship.player(), tile);
 
   return (
     [...(reachable ?? [])]
       .filter(
         (tile: Tile): boolean =>
           tile.isWater() &&
+          // Not water the rules keep the ship out of (`CanEnter`, civ-clone/web-renderer#1897).
+          canEnter(ship, tile, undefined, dependencies.ruleRegistry) &&
           tile
             .getNeighbours()
             .some(

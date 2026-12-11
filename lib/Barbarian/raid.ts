@@ -494,7 +494,8 @@ const tryLanding = (
   }
 
   const landed = cargo.filter((unit: Unit): boolean => {
-    // Woken first: `Disembark` leaves a stowed unit's `Stowed` busy state alone, and a busy unit is never active again.
+    // Woken first. Civ1's `Disembark` wakes a stowed unit itself (civ-clone/civ1-unit#76), but a rule set whose
+    //  doesn't would leave it busy, and a busy unit is never active again (civ-clone/web-renderer#1611).
     unit.activate();
 
     const disembark = unit

@@ -78,6 +78,18 @@ export const actionsToTake = (actions: Action[]): Action[] =>
 export const breaksTreaty = (action: unknown): boolean =>
   typeof (action as { enemy?: unknown } | undefined)?.enemy === 'function';
 
+// Whether `action` breaks a treaty (`breaksTreaty`) or takes a treaty partner's city, which Civ1 lets a unit aboard a
+//  ship do with no treaty broken (`scoreUnitMove`'s `takesPartnersCity`). A computer player does neither.
+export const wrongsPartner = (
+  dependencies: Dependencies,
+  player: Player,
+  action: Action | undefined
+): boolean =>
+  breaksTreaty(action) ||
+  (action !== undefined &&
+    lookupActions([action]).captureCity !== undefined &&
+    takesPartnersCity(dependencies, player, action.to()));
+
 // A computer player's Diplomat at another player's city, where the rules don't choose its mission (Civ1): it steals,
 //  and where the city has been robbed, or it would find nothing, it sabotages the city instead (civd `DIPLOMAT.C`
 //  `dip_menu`, civ-clone/web-renderer#972). `null` at a treaty partner's city, which it leaves alone; `undefined`
@@ -299,7 +311,7 @@ export const moveUnit = async (
       if (
         move &&
         destination &&
-        !breaksTreaty(move) &&
+        !wrongsPartner(dependencies, player, move as Action) &&
         !knowledge.canReturnAfter(dependencies, player, unit, move as Action) &&
         isA(unit, Naval) &&
         !alongCoast.has(destination)
@@ -324,8 +336,10 @@ export const moveUnit = async (
         }
       }
 
+      // A step on the path that would wrong a treaty partner drops the path, and the unit's next step is scored afresh
+      //  (civ-clone/web-renderer#1625).
       if (
-        breaksTreaty(move) ||
+        wrongsPartner(dependencies, player, move as Action | undefined) ||
         (move &&
           !knowledge.canReturnAfter(dependencies, player, unit, move as Action))
       ) {

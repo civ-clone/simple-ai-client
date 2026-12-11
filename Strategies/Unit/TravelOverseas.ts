@@ -16,6 +16,7 @@ import isUnitAction from '@civ-clone/base-strategy-ai/Strategies/lib/isUnitActio
 import { Disembark } from '@civ-clone/library-unit/Actions';
 import { Land } from '@civ-clone/library-unit/Types';
 import Tile from '@civ-clone/core-world/Tile';
+import { landingsAfterUnload } from '../../lib/Unit/unloadTransport';
 import moveUnit from '../../lib/Unit/moveUnit';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
 
@@ -40,18 +41,20 @@ export class TravelOverseas extends AIStrategy {
       memory = this.memoryFor(player),
       known = overseasStateFor(memory).passengers.get(unit);
 
-    // At sea: a passenger waits for its ship to put it ashore (`unloadTransport`). Any other land unit goes ashore if
-    //  it can, and otherwise waits: next to a coast held by an enemy, it may have nowhere to step.
+    // At sea: a passenger waits for its ship to put it ashore (`unloadTransport`). Unloaded there, a unit goes ashore
+    //  only on the squares meant for it, and one not meant to land there stays aboard (civ-clone/web-renderer#1620).
+    //  Any other land unit goes ashore if it can, and otherwise waits: next to a coast held by an enemy, it may have
+    //  nowhere to step.
     if (isAtSea(unit)) {
-      // One step ashore, by `Disembark` itself: `moveUnit` here could keep picking a move that leaves its moves as
-      //  they were, for ever, within the one action.
-      const disembark = known
-        ? undefined
-        : unit
-            .tile()
-            .getNeighbours()
-            .flatMap((tile: Tile) => unit.actions(tile))
-            .find((action): boolean => action instanceof Disembark);
+      const landings = landingsAfterUnload(this.dependencies(), unit),
+        // One step ashore, by `Disembark` itself: `moveUnit` here could keep picking a move that leaves its moves as
+        //  they were, for ever, within the one action.
+        disembark =
+          landings === null && known
+            ? undefined
+            : (landings ?? unit.tile().getNeighbours())
+                .flatMap((tile: Tile) => unit.actions(tile))
+                .find((action): boolean => action instanceof Disembark);
 
       if (disembark) {
         unit.action(disembark);

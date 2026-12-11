@@ -2,43 +2,54 @@
 //  - Passengers with an overseas plan (`lib/Unit/overseas`) go ashore only beside their target's landmass.
 //  - Other cargo goes ashore anywhere but the landmass it set out from, or, where that isn't known (cargo from before
 //    a load), anywhere it hasn't just come from (civ-clone/web-renderer#211).
+//  - Only the cargo meant to go ashore here gives up its plan, and it lands only on the squares meant for it
+//    (`landingsAfterUnload`, which `TravelOverseas` asks). The rest wakes with the unload but stays aboard
+//    (civ-clone/web-renderer#1620).
 import { dropPassenger, originOf, overseasStateFor } from './overseas';
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
 import Memory from '@civ-clone/base-strategy-ai/lib/Memory';
+import Player from '@civ-clone/core-player/Player';
 import { NavalTransport } from '@civ-clone/library-unit/Types';
 import Tile from '@civ-clone/core-world/Tile';
 import { Unload } from '@civ-clone/library-unit/Actions';
 import Unit from '@civ-clone/core-unit/Unit';
+import { canEnter } from '@civ-clone/core-unit/Rules/CanEnter';
 import { continentOf } from '../City/explorers';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
 
-// Whether `unit` could land on `tile`: no other player's units or city there. Civ1 refuses a land unit on a ship any
-//  step onto another player's units, and an empty rival city is taken rather than landed in
-//  (civ-clone/web-renderer#1606). A coast held all along is no landing, so the ship sails on rather than unloading its
-//  cargo there turn after turn.
-const free = (dependencies: Dependencies, unit: Unit, tile: Tile): boolean => {
+// Whether `player`'s units could land on `tile`: no other player's units or city there, though the player's own city
+//  is a landing like any other square. Civ1 refuses a land unit on a ship any step onto another player's units, and an
+//  empty rival city is taken rather than landed in (civ-clone/web-renderer#1606). A coast held all along is no landing,
+//  so the ship sails on rather than unloading its cargo there turn after turn. `ferry`'s landings ask the same.
+export const freeLanding = (
+  dependencies: Dependencies,
+  player: Player,
+  tile: Tile
+): boolean => {
   const city = dependencies.cityRegistry.getByTile(tile);
 
   return (
-    (city === null || city.player() === unit.player()) &&
+    (city === null || city.player() === player) &&
     dependencies.unitRegistry
       .getByTile(tile)
-      .every((other: Unit): boolean => other.player() === unit.player())
+      .every((other: Unit): boolean => other.player() === player)
   );
 };
 
-// Whether `unit`, aboard a transport on `tile`, should go ashore here.
-const goesAshore = (
+// The squares beside `tile` where `unit`, aboard a transport there, should go ashore: none where it shouldn't.
+const landingsFor = (
   dependencies: Dependencies,
   memory: Memory,
   unit: Unit,
   tile: Tile
-): boolean => {
+): Tile[] => {
   const land = tile
       .getNeighbours()
       .filter(
         (neighbour: Tile): boolean =>
-          neighbour.isLand() && free(dependencies, unit, neighbour)
+          neighbour.isLand() &&
+          freeLanding(dependencies, unit.player(), neighbour) &&
+          canEnter(unit, neighbour, tile, dependencies.ruleRegistry)
       ),
     passenger = overseasStateFor(memory).passengers.get(unit),
     origin = originOf(memory, unit);
@@ -49,19 +60,36 @@ const goesAshore = (
       passenger.target
     );
 
-    return land.some((neighbour: Tile): boolean => destination.has(neighbour));
+    return land.filter((neighbour: Tile): boolean =>
+      destination.has(neighbour)
+    );
   }
 
   if (origin) {
-    return land.some((neighbour: Tile): boolean => !origin.has(neighbour));
+    return land.filter((neighbour: Tile): boolean => !origin.has(neighbour));
   }
 
-  return (
-    land.length > 0 &&
-    !land.some((neighbour: Tile): boolean =>
-      (memory.lastUnitMoves.get(unit) || []).includes(neighbour)
-    )
-  );
+  return land.some((neighbour: Tile): boolean =>
+    (memory.lastUnitMoves.get(unit) || []).includes(neighbour)
+  )
+    ? []
+    : land;
+};
+
+// The squares each unit unloaded this turn is to go ashore on, none for one that stays aboard.
+const ashore = new WeakMap<Unit, { turn: number; landings: Tile[] }>();
+
+// Where `unit`, unloaded this turn, is to go ashore: none if it's to stay aboard, and `null` if it wasn't unloaded
+//  here this turn.
+export const landingsAfterUnload = (
+  dependencies: Dependencies,
+  unit: Unit
+): Tile[] | null => {
+  const unloadedAt = ashore.get(unit);
+
+  return unloadedAt?.turn === dependencies.turn.value()
+    ? unloadedAt.landings
+    : null;
 };
 
 // The turn each transport last unloaded.
@@ -97,21 +125,29 @@ export const unloadTransport = (
     return true;
   }
 
-  if (
-    !cargo.some((passenger: Unit): boolean =>
-      goesAshore(dependencies, memory, passenger, tile)
-    )
-  ) {
+  const landings = new Map(
+    cargo.map((passenger: Unit): [Unit, Tile[]] => [
+      passenger,
+      landingsFor(dependencies, memory, passenger, tile),
+    ])
+  );
+
+  if (![...landings.values()].some((tiles): boolean => tiles.length > 0)) {
     return false;
   }
 
   unit.action(unload);
   unloaded.set(unit, turn);
 
-  // Ashore, or about to be: they're passengers no longer, and carry on with their own work from here.
-  cargo.forEach((passenger: Unit): void => {
-    dropPassenger(memory, passenger);
-    overseasStateFor(memory).origins.delete(passenger);
+  // `Unload` wakes all the cargo. Those going ashore here are passengers no longer, and carry on with their own work
+  //  from here. The rest keep their plans and stay aboard for the ship's next landing.
+  landings.forEach((tiles: Tile[], passenger: Unit): void => {
+    ashore.set(passenger, { turn, landings: tiles });
+
+    if (tiles.length > 0) {
+      dropPassenger(memory, passenger);
+      overseasStateFor(memory).origins.delete(passenger);
+    }
   });
 
   unit.setWaiting();

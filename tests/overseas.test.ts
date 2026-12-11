@@ -45,7 +45,12 @@ import civ1Knowledge from '../lib/Civ1/knowledge';
 import ferry from '../lib/Unit/ferry';
 import simpleRLELoader from '@civ-clone/simple-world-generator/tests/lib/simpleRLELoader';
 import unitRules from '@civ-clone/civ1-unit/registerRules';
-import unloadTransport from '../lib/Unit/unloadTransport';
+import unloadTransport, {
+  freeLanding,
+  landingsAfterUnload,
+} from '../lib/Unit/unloadTransport';
+import { ActiveUnit } from '@civ-clone/civ1-unit/PlayerActions';
+import TravelOverseas from '../Strategies/Unit/TravelOverseas';
 import worldRules from '@civ-clone/civ1-world/registerRules';
 
 // Two islands, A at x 0-3 and B at x 6-8, 5 tall. The sea at x 4 touches only A, at x 5 only B, and at x 9 both (the map
@@ -241,6 +246,139 @@ describe('overseas (civ-clone/web-renderer#211, #374)', (): void => {
     game.units.unregister(guards[0]);
 
     expect(unload()).true;
+  });
+
+  describe('cargo bound elsewhere (civ-clone/web-renderer#1620)', (): void => {
+    const unloadHere = async (x: number) => {
+      const setup = await setUp(),
+        { dependencies, game, player, trireme, world } = setup,
+        memory = dependencies.memoryRegistry.memoryFor(player),
+        ship = trireme(x, 2) as Unit & { stow(unit: Unit): boolean },
+        warrior = (): Unit =>
+          new Warrior(null, player, world.get(3, 2), game.rules),
+        // Aboard, as a unit that boarded is: on the ship's square.
+        board = (...units: Unit[]): void =>
+          units.forEach((unit: Unit): void => {
+            unit.setTile(ship.tile());
+            ship.stow(unit);
+          }),
+        unloaded = (): boolean => {
+          ship.moves().set(1);
+          ship.setActive(true);
+
+          return unloadTransport(
+            dependencies,
+            memory,
+            ship,
+            ship.tile(),
+            ship.actions().find((action) => action instanceof Unload) as
+              | Unload
+              | undefined
+          );
+        },
+        // The unit's own turn at sea, after the unload has woken it.
+        turn = async (unit: Unit): Promise<void> => {
+          await new TravelOverseas(dependencies, civ1Knowledge).attempt(
+            new ActiveUnit(player, unit)
+          );
+        };
+
+      return { ...setup, board, memory, ship, turn, unloaded, warrior };
+    };
+
+    it("lands only the passengers bound for the coast it's beside, and the rest keep their plans aboard", async (): Promise<void> => {
+      const {
+          board,
+          dependencies,
+          game,
+          memory,
+          player,
+          turn,
+          unloaded,
+          warrior,
+          world,
+        } = await unloadHere(5),
+        here = warrior(),
+        elsewhere = warrior();
+
+      planPassenger(dependencies, player, memory, here, 'explorer', [
+        world.get(7, 2),
+      ]);
+      // Bound for the island it set out from: a plan `planPassenger` wouldn't make, but one aboard for a coast the ship
+      //  isn't beside.
+      overseasStateFor(memory).passengers.set(elsewhere, {
+        ...overseasStateFor(memory).passengers.get(here)!,
+        target: world.get(1, 2),
+      });
+      board(here, elsewhere);
+
+      expect(overseasStateFor(memory).passengers.has(elsewhere)).true;
+      expect(unloaded()).true;
+      expect(overseasStateFor(memory).passengers.has(here)).false;
+      expect(overseasStateFor(memory).passengers.has(elsewhere)).true;
+      expect(landingsAfterUnload(dependencies, elsewhere)).to.deep.equal([]);
+
+      await turn(here);
+      await turn(elsewhere);
+
+      expect(here.tile().x()).to.equal(6);
+      expect(game.transports.hasUnit(here)).false;
+      expect(elsewhere.tile()).to.equal(world.get(5, 2));
+      expect(game.transports.hasUnit(elsewhere)).true;
+    });
+
+    it("counts the player's own city as a landing, and not another player's city or units, for unloading and the ferry alike", async (): Promise<void> => {
+      const { dependencies, game, player, port, world } = await unloadHere(5),
+        rival = new Player(game.rules);
+
+      game.playerWorlds.register(new PlayerWorld(rival, world));
+      game.cities.register(
+        port,
+        new City(rival, world.get(7, 2), '', game.rules, game.workedTiles)
+      );
+      game.units.register(
+        new Warrior(null, rival, world.get(7, 3), game.rules)
+      );
+
+      expect(
+        [port.tile(), world.get(7, 1), world.get(7, 2), world.get(7, 3)].map(
+          (tile) => freeLanding(dependencies, player, tile)
+        )
+      ).to.deep.equal([true, true, false, false]);
+    });
+
+    it('lands cargo with no plan only away from the island it set out from, where the ship touches both', async (): Promise<void> => {
+      const {
+          board,
+          dependencies,
+          game,
+          memory,
+          turn,
+          unloaded,
+          warrior,
+          world,
+        } = await unloadHere(9),
+        cargo = warrior();
+
+      board(cargo);
+
+      overseasStateFor(memory).origins.set(
+        cargo,
+        new Set(
+          [0, 1, 2, 3].flatMap((x) => [1, 2, 3].map((y) => world.get(x, y)))
+        )
+      );
+
+      expect(unloaded()).true;
+      expect(
+        landingsAfterUnload(dependencies, cargo)!.map((tile) => tile.x())
+      ).to.deep.equal([8, 8, 8]);
+
+      await turn(cargo);
+
+      expect(cargo.tile().x()).to.equal(8);
+      expect(game.transports.hasUnit(cargo)).false;
+    });
   });
 
   it('unloads a transport once a turn, and keeps it in port for the turn while its cargo is aboard', async (): Promise<void> => {
