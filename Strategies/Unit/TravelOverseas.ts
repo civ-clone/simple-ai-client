@@ -16,7 +16,10 @@ import isUnitAction from '@civ-clone/base-strategy-ai/Strategies/lib/isUnitActio
 import { Disembark } from '@civ-clone/library-unit/Actions';
 import { Land } from '@civ-clone/library-unit/Types';
 import Tile from '@civ-clone/core-world/Tile';
-import { landingsAfterUnload } from '../../lib/Unit/unloadTransport';
+import {
+  landingsAfterUnload,
+  landingsFor,
+} from '../../lib/Unit/unloadTransport';
 import moveUnit from '../../lib/Unit/moveUnit';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
 
@@ -52,7 +55,12 @@ export class TravelOverseas extends AIStrategy {
         disembark =
           landings === null && known
             ? undefined
-            : (landings ?? unit.tile().getNeighbours())
+            : (
+                landings ??
+                // Not unloaded here this turn, and with no plan: ashore where unloading would have put it, so not
+                //  back on the island it set out from.
+                landingsFor(this.dependencies(), memory, unit, unit.tile())
+              )
                 .flatMap((tile: Tile) => unit.actions(tile))
                 .find((action): boolean => action instanceof Disembark);
 

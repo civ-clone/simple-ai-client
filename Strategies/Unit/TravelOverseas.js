@@ -33,7 +33,10 @@ class TravelOverseas extends AIStrategy_1.default {
             //  they were, for ever, within the one action.
             disembark = landings === null && known
                 ? undefined
-                : (landings !== null && landings !== void 0 ? landings : unit.tile().getNeighbours())
+                : (landings !== null && landings !== void 0 ? landings : 
+                // Not unloaded here this turn, and with no plan: ashore where unloading would have put it, so not
+                //  back on the island it set out from.
+                (0, unloadTransport_1.landingsFor)(this.dependencies(), memory, unit, unit.tile()))
                     .flatMap((tile) => unit.actions(tile))
                     .find((action) => action instanceof Actions_1.Disembark);
             if (disembark) {

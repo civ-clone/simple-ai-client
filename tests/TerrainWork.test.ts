@@ -400,6 +400,33 @@ describe('TerrainWork', (): void => {
     expect(terrainJobs(memory).has(settlers)).true;
   });
   // civ-clone/web-renderer#1897
+  it('should choose no terrain job on a tile the rules keep the worker off', async (): Promise<void> => {
+    const setup = await mapGame(Despotism),
+      city = setup.addCity(1, 1, 1),
+      settlers = setup.addUnit(Settlers, 0, 0, city),
+      memory = memoryRegistryInstance.memoryFor(setup.player),
+      choose = () =>
+        chooseTerrainJob(
+          setup.dependencies,
+          setup.player,
+          memory,
+          civ1TerrainPolicy,
+          settlers
+        ),
+      first = choose();
+
+    expect(first).not.null;
+
+    setup.dependencies.ruleRegistry.register(
+      new CanEnter(
+        new Criterion((unit: unknown, to: Tile): boolean => to === first!.tile),
+        new Effect((): boolean => false)
+      )
+    );
+
+    expect(choose()?.tile === first!.tile).false;
+  });
+
   it('should send Settlers to a terrain job when the only city site is one the rules keep them off', async (): Promise<void> => {
     const setup = await mapGame(Despotism),
       city = setup.addCity(1, 1, 1),

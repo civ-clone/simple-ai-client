@@ -25,7 +25,9 @@ import Unit from '@civ-clone/core-unit/Unit';
 import moveUnit from './moveUnit';
 import { Passenger, planEscort, planGarrison, travel } from './overseas';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
-import reachableTiles from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
+import reachableTiles, {
+  mayEnter,
+} from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
 import takeUpStation from './homeCity';
 
 // The ruleset's part: when a unit is worth keeping. `Civ1/standDown` has Civ1's.
@@ -112,7 +114,10 @@ const pathInto = (
       .getNeighbours()
       .filter(
         (tile: Tile): boolean =>
-          tile.isWater() && (reachable === null || reachable.has(tile))
+          tile.isWater() &&
+          (reachable === null || reachable.has(tile)) &&
+          // Not water the rules keep the ship out of (`CanEnter`, civ-clone/web-renderer#1897).
+          mayEnter(unit, tile, dependencies.ruleRegistry)
       )
       .sort(
         (a: Tile, b: Tile): number =>

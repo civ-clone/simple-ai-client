@@ -7,6 +7,9 @@ import {
 } from '@civ-clone/civ1-unit/Units';
 import OverseasSettlers from '@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers';
 import Effect from '@civ-clone/core-rule/Effect';
+import Tile from '@civ-clone/core-world/Tile';
+import Criterion from '@civ-clone/core-rule/Criterion';
+import CanEnter from '@civ-clone/core-unit/Rules/CanEnter';
 import MilitaryStrength from '@civ-clone/core-power/Rules/MilitaryStrength';
 import Never from '@civ-clone/core-diplomacy/Expiries/Never';
 import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
@@ -316,15 +319,21 @@ describe('overseas (civ-clone/web-renderer#211, #374)', (): void => {
       expect(unloaded()).true;
       expect(overseasStateFor(memory).passengers.has(here)).false;
       expect(overseasStateFor(memory).passengers.has(elsewhere)).true;
-      expect(landingsAfterUnload(dependencies, elsewhere)).to.deep.equal([]);
+      expect(landingsAfterUnload(dependencies, elsewhere)!.length).to.equal(0);
+      // Asleep aboard again.
+      expect(elsewhere.active()).false;
+      // The ship waits while the passenger bound here is still aboard.
+      expect(unloaded()).true;
 
       await turn(here);
       await turn(elsewhere);
 
       expect(here.tile().x()).to.equal(6);
       expect(game.transports.hasUnit(here)).false;
-      expect(elsewhere.tile()).to.equal(world.get(5, 2));
+      expect(elsewhere.tile() === world.get(5, 2)).true;
       expect(game.transports.hasUnit(elsewhere)).true;
+      // Once it's ashore, the one staying aboard doesn't keep the ship for the rest of the turn.
+      expect(unloaded()).false;
     });
 
     it("counts the player's own city as a landing, and not another player's city or units, for unloading and the ferry alike", async (): Promise<void> => {
@@ -345,6 +354,39 @@ describe('overseas (civ-clone/web-renderer#211, #374)', (): void => {
           (tile) => freeLanding(dependencies, player, tile)
         )
       ).to.deep.equal([true, true, false, false]);
+    });
+
+    it("doesn't make for a shore its passengers can't step on to (civ-clone/web-renderer#1620)", async (): Promise<void> => {
+      const {
+          board,
+          dependencies,
+          game,
+          memory,
+          player,
+          ship,
+          warrior,
+          world,
+        } = await unloadHere(4),
+        explorer = warrior();
+
+      planPassenger(dependencies, player, memory, explorer, 'explorer', [
+        world.get(7, 2),
+      ]);
+      board(explorer);
+      // The target's island, seen from the only sea the ship can reach: closed to land units.
+      dependencies.ruleRegistry.register(
+        new CanEnter(
+          new Criterion((unit: Unit, to: Tile): boolean => to.x() === 6),
+          new Effect((): boolean => false)
+        )
+      );
+      ship.setActive(true);
+
+      expect(await ferry(dependencies, player, memory, civ1Knowledge, ship))
+        .false;
+      expect(ship.tile() === world.get(4, 2)).true;
+      expect(overseasStateFor(memory).passengers.has(explorer)).false;
+      expect(game.transports.hasUnit(explorer)).true;
     });
 
     it('lands cargo with no plan only away from the island it set out from, where the ship touches both', async (): Promise<void> => {

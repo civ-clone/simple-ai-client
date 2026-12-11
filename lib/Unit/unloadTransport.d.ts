@@ -9,6 +9,18 @@ export declare const freeLanding: (
   player: Player,
   tile: Tile
 ) => boolean;
+export declare const landsOn: (
+  dependencies: Dependencies,
+  unit: Unit,
+  land: Tile,
+  from: Tile
+) => boolean;
+export declare const landingsFor: (
+  dependencies: Dependencies,
+  memory: Memory,
+  unit: Unit,
+  tile: Tile
+) => Tile[];
 export declare const landingsAfterUnload: (
   dependencies: Dependencies,
   unit: Unit

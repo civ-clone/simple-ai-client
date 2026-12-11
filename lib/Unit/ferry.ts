@@ -22,7 +22,7 @@ import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import { continentOf } from '../City/explorers';
-import { freeLanding } from './unloadTransport';
+import { freeLanding, landsOn } from './unloadTransport';
 import moveUnit from './moveUnit';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
 import reachableTiles, {
@@ -46,11 +46,18 @@ const landingFor = (
   ship: Unit,
   landmass: Set<Tile>,
   target: Tile,
-  free: boolean = true
+  free: boolean = true,
+  cargo: Unit[] = []
 ): Tile | null => {
   const reachable = reachableTiles(ship),
-    isFree = (tile: Tile): boolean =>
-      !free || freeLanding(dependencies, ship.player(), tile);
+    // With cargo, a square one of them could step on to from the water (`landsOn`), so that it's unloaded there.
+    isFree = (tile: Tile, from: Tile): boolean =>
+      !free ||
+      (cargo.length > 0
+        ? cargo.some((unit: Unit): boolean =>
+            landsOn(dependencies, unit, tile, from)
+          )
+        : freeLanding(dependencies, ship.player(), tile));
 
   return (
     [...(reachable ?? [])]
@@ -63,7 +70,7 @@ const landingFor = (
             .getNeighbours()
             .some(
               (neighbour: Tile): boolean =>
-                landmass.has(neighbour) && isFree(neighbour)
+                landmass.has(neighbour) && isFree(neighbour, tile)
             )
       )
       .sort(
@@ -224,9 +231,20 @@ const ferryTurn = async (
           a.distanceFrom(ship.tile()) - b.distanceFrom(ship.tile())
       ),
       landmass = continentOf(turn, target),
-      landing = landingFor(dependencies, ship, landmass, target);
+      landing = landingFor(
+        dependencies,
+        ship,
+        landmass,
+        target,
+        true,
+        cargo.filter(
+          (unit: Unit): boolean => passengers.get(unit)?.target === target
+        )
+      );
 
-    if (!landing) {
+    // Nowhere to land them, or already there and not unloaded (`unloadTransport` comes first): not to wait there for
+    //  ever.
+    if (!landing || landing === ship.tile()) {
       // Nowhere to land them: they give up their plans and go ashore where they can.
       cargo.forEach((unit: Unit): void => dropPassenger(memory, unit));
 

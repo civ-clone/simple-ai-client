@@ -11,7 +11,7 @@ import Memory from '@civ-clone/base-strategy-ai/lib/Memory';
 import Player from '@civ-clone/core-player/Player';
 import { NavalTransport } from '@civ-clone/library-unit/Types';
 import Tile from '@civ-clone/core-world/Tile';
-import { Unload } from '@civ-clone/library-unit/Actions';
+import { Sleep, Unload } from '@civ-clone/library-unit/Actions';
 import Unit from '@civ-clone/core-unit/Unit';
 import { canEnter } from '@civ-clone/core-unit/Rules/CanEnter';
 import { continentOf } from '../City/explorers';
@@ -36,8 +36,21 @@ export const freeLanding = (
   );
 };
 
+// Whether `unit`, aboard a transport on `from`, could step ashore on `land`: a free landing (`freeLanding`) the rules
+//  let it enter from there (`CanEnter`). `ferry` aims only for water beside such a square, so a ship doesn't wait for
+//  ever beside a shore its cargo can't step on to (civ-clone/web-renderer#1620).
+export const landsOn = (
+  dependencies: Dependencies,
+  unit: Unit,
+  land: Tile,
+  from: Tile
+): boolean =>
+  land.isLand() &&
+  freeLanding(dependencies, unit.player(), land) &&
+  canEnter(unit, land, from, dependencies.ruleRegistry);
+
 // The squares beside `tile` where `unit`, aboard a transport there, should go ashore: none where it shouldn't.
-const landingsFor = (
+export const landingsFor = (
   dependencies: Dependencies,
   memory: Memory,
   unit: Unit,
@@ -45,11 +58,8 @@ const landingsFor = (
 ): Tile[] => {
   const land = tile
       .getNeighbours()
-      .filter(
-        (neighbour: Tile): boolean =>
-          neighbour.isLand() &&
-          freeLanding(dependencies, unit.player(), neighbour) &&
-          canEnter(unit, neighbour, tile, dependencies.ruleRegistry)
+      .filter((neighbour: Tile): boolean =>
+        landsOn(dependencies, unit, neighbour, tile)
       ),
     passenger = overseasStateFor(memory).passengers.get(unit),
     origin = originOf(memory, unit);
@@ -116,7 +126,13 @@ export const unloadTransport = (
   const cargo = (unit as unknown as { cargo(): Unit[] }).cargo();
 
   if (unloaded.get(unit) === turn) {
-    if (cargo.length === 0) {
+    // Cargo meant to stay aboard (`landingsAfterUnload`) doesn't keep the ship: it sails on with it.
+    if (
+      cargo.every(
+        (passenger: Unit): boolean =>
+          landingsAfterUnload(dependencies, passenger)?.length === 0
+      )
+    ) {
       return false;
     }
 
@@ -147,6 +163,18 @@ export const unloadTransport = (
     if (tiles.length > 0) {
       dropPassenger(memory, passenger);
       overseasStateFor(memory).origins.delete(passenger);
+
+      return;
+    }
+
+    // Back to sleep aboard, as it boarded: awake, it would take its own turn, in port walking off the ship, which
+    //  would then sail without it.
+    const sleep = passenger
+      .actions(passenger.tile())
+      .find((action): boolean => action instanceof Sleep);
+
+    if (sleep) {
+      passenger.action(sleep);
     }
   });
 
