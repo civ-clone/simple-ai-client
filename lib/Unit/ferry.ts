@@ -25,8 +25,9 @@ import { continentOf } from '../City/explorers';
 import { freeLanding } from './unloadTransport';
 import moveUnit from './moveUnit';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
-import { canEnter } from '@civ-clone/core-unit/Rules/CanEnter';
-import reachableTiles from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
+import reachableTiles, {
+  mayEnter,
+} from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
 
 interface Ferry {
   cargo(): Unit[];
@@ -57,7 +58,7 @@ const landingFor = (
         (tile: Tile): boolean =>
           tile.isWater() &&
           // Not water the rules keep the ship out of (`CanEnter`, civ-clone/web-renderer#1897).
-          canEnter(ship, tile, undefined, dependencies.ruleRegistry) &&
+          mayEnter(ship, tile, dependencies.ruleRegistry) &&
           tile
             .getNeighbours()
             .some(
