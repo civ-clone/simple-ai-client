@@ -22,6 +22,8 @@ import Government from '@civ-clone/core-government/Government';
 import Terrain from '@civ-clone/core-terrain/Terrain';
 import TerrainFeature from '@civ-clone/core-terrain-feature/TerrainFeature';
 import Effect from '@civ-clone/core-rule/Effect';
+import CanEnter from '@civ-clone/core-unit/Rules/CanEnter';
+import Criterion from '@civ-clone/core-rule/Criterion';
 import PollutionConcern from '@civ-clone/base-leader-personality/Rules/Player/PollutionConcern';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import WorkedTile from '@civ-clone/core-city/WorkedTile';
@@ -397,6 +399,61 @@ describe('TerrainWork', (): void => {
     ).true;
     expect(terrainJobs(memory).has(settlers)).true;
   });
+  // civ-clone/web-renderer#1897
+  it('should choose no terrain job on a tile the rules keep the worker off', async (): Promise<void> => {
+    const setup = await mapGame(Despotism),
+      city = setup.addCity(1, 1, 1),
+      settlers = setup.addUnit(Settlers, 0, 0, city),
+      memory = memoryRegistryInstance.memoryFor(setup.player),
+      choose = () =>
+        chooseTerrainJob(
+          setup.dependencies,
+          setup.player,
+          memory,
+          civ1TerrainPolicy,
+          settlers
+        ),
+      first = choose();
+
+    expect(first).not.null;
+
+    setup.dependencies.ruleRegistry.register(
+      new CanEnter(
+        new Criterion((unit: unknown, to: Tile): boolean => to === first!.tile),
+        new Effect((): boolean => false)
+      )
+    );
+
+    expect(choose()?.tile === first!.tile).false;
+  });
+
+  it('should send Settlers to a terrain job when the only city site is one the rules keep them off', async (): Promise<void> => {
+    const setup = await mapGame(Despotism),
+      city = setup.addCity(1, 1, 1),
+      settlers = setup.addUnit(Settlers, 0, 0, city),
+      memory = memoryRegistryInstance.memoryFor(setup.player),
+      site = setup.world.get(3, 2);
+
+    setup.dependencies.ruleRegistry.register(
+      new CanEnter(
+        new Criterion((unit: unknown, to: Tile): boolean => to === site),
+        new Effect((): boolean => false)
+      )
+    );
+    memory.targets.goodSitesForCities.push(site);
+
+    expect(
+      await new TerrainWork(
+        setup.dependencies,
+        civ1Knowledge,
+        civ1TerrainPolicy,
+        travelToPathEnd
+      ).attempt(new ActiveUnit(setup.player, settlers))
+    ).true;
+    expect(terrainJobs(memory).has(settlers)).true;
+    expect(memory.unitTargetData.get(settlers) === site).false;
+  });
+
   it('should look past the best jobs the worker could not do for one it could', async (): Promise<void> => {
     // No water anywhere, so no irrigation: each tile's irrigation is ranked above every road, and none can be done.
     const setup = await unitGame('15G', 3, 5, Despotism),

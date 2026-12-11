@@ -16,7 +16,8 @@ import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import { Warrior } from '@civ-clone/civ1-unit/Units';
-import { actionToTake } from '../lib/Unit/moveUnit';
+import moveUnit, { actionToTake } from '../lib/Unit/moveUnit';
+import Path from '@civ-clone/core-world-path/Path';
 import civ1Knowledge from '../lib/Civ1/knowledge';
 import { expect } from 'chai';
 import { hasTreaty, isAlly } from '../lib/Player/treaties';
@@ -268,6 +269,56 @@ describe("a treaty partner's city", (): void => {
       ).to.equal(taken ? capture : null);
     }
   });
+});
+
+// civ-clone/web-renderer#1625: a unit following a path took the first `Move` offered for its next step, and
+//  `CaptureCity` is one, so a path ending in a partner's city took it.
+describe("a treaty partner's city on a unit's path", (): void => {
+  for (const [Declaration, taken] of [
+    [null, true],
+    [Peace, false],
+  ] as [typeof Peace | null, boolean][]) {
+    it(`${taken ? 'is' : "isn't"} taken ${
+      Declaration ? 'at peace' : 'with no treaty'
+    }, and the path is ${
+      taken ? 'followed' : 'dropped'
+    }`, async (): Promise<void> => {
+      const setup = await setUp(),
+        { dependencies, otherCity, player, treaty, warrior } = setup,
+        memory = dependencies.memoryRegistry.memoryFor(player),
+        capture = new CaptureCity(
+          warrior.tile(),
+          otherCity.tile(),
+          warrior,
+          otherCity,
+          setup.game.rules
+        ),
+        steps: string[] = [];
+
+      if (Declaration !== null) {
+        treaty(Declaration);
+      }
+
+      warrior.actions = (tile?: Tile): Action[] =>
+        tile === otherCity.tile() ? [capture as unknown as Action] : [];
+      warrior.action = (step: Action): void => {
+        steps.push(step.constructor.name);
+        warrior.moves().set(0);
+      };
+      warrior.moves().set(1);
+      warrior.setActive(true);
+      memory.unitPathData.set(warrior, new Path(otherCity.tile()));
+
+      await moveUnit(dependencies, player, memory, civ1Knowledge, warrior, {
+        stopAtPathEnd: true,
+        stopIfBlocked: true,
+        wander: false,
+      });
+
+      expect(steps).to.deep.equal(taken ? ['CaptureCity'] : []);
+      expect(memory.unitPathData.has(warrior)).to.equal(false);
+    });
+  }
 });
 
 describe('treaty-breaking rows (Civ2 M2d)', (): void => {

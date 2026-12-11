@@ -12,6 +12,9 @@ import TerrainWork from '@civ-clone/base-strategy-terrain-work/Strategies/Unit/T
 import { unitYield } from '@civ-clone/core-unit/Rules/Yield';
 import { travelToPathEnd } from '../lib/Unit/moveUnit';
 import Tile from '@civ-clone/core-world/Tile';
+import CanEnter from '@civ-clone/core-unit/Rules/CanEnter';
+import Criterion from '@civ-clone/core-rule/Criterion';
+import Effect from '@civ-clone/core-rule/Effect';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import { Worker } from '@civ-clone/library-unit/Types';
 import Terraforms from '@civ-clone/base-unit-trait-terraforms/Terraforms';
@@ -137,6 +140,33 @@ describe('idle Settlers', (): void => {
     expect(settlers.destroyed()).false;
     expect(memory.unitTargetData.get(settlers)).to.equal(site);
     expect(sizeOf(setup, city)).to.equal(3);
+  });
+
+  // civ-clone/web-renderer#1897
+  it('should pass over a city site the rules keep it off, for the next', async (): Promise<void> => {
+    const setup = await unitGame(MAP, 3, 12, Despotism),
+      city = setup.addCity(1, 1, 3),
+      memory = memoryRegistryInstance.memoryFor(setup.player),
+      settlers = setup.addUnit(Settlers, 1, 1, city),
+      [kept, site] = [setup.world.get(5, 1), setup.world.get(6, 1)];
+
+    roadEverything(setup, city);
+    setup.dependencies.ruleRegistry.register(
+      new CanEnter(
+        new Criterion((unit: unknown, to: Tile): boolean => to === kept),
+        new Effect((): boolean => false)
+      )
+    );
+    setup.game.rules.process(TurnStart, setup.player);
+    memory.targets.goodSitesForCities.push(kept, site);
+
+    expect(
+      await new WorkerTurn(setup.dependencies, civ1Knowledge).attempt(
+        new ActiveUnit(setup.player, settlers)
+      )
+    ).true;
+    expect(memory.unitTargetData.get(settlers) === site).true;
+    expect(memory.targets.goodSitesForCities.includes(kept)).true;
   });
 });
 

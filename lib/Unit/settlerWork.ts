@@ -8,7 +8,9 @@ import Path from '@civ-clone/core-world-path/Path';
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
-import reachableTiles from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
+import reachableTiles, {
+  mayEnter,
+} from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
 
 // The site the worker should still be heading for, if any. A site is given up when the worker has reached it, when
 //  it's no longer a good place for a city (say another city was founded nearby), or when the worker has lost its path
@@ -68,7 +70,8 @@ const claimSite = (
   let reachable: Set<Tile> | null | undefined;
 
   for (const site of sites) {
-    if (site === tile) {
+    // Nor a site the rules keep the worker off (`CanEnter`), where no route leads (civ-clone/web-renderer#1897).
+    if (site === tile || !mayEnter(unit, site, dependencies.ruleRegistry)) {
       continue;
     }
 

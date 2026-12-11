@@ -22,9 +22,12 @@ import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import { continentOf } from '../City/explorers';
+import { freeLanding, landsOn } from './unloadTransport';
 import moveUnit from './moveUnit';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
-import reachableTiles from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
+import reachableTiles, {
+  mayEnter,
+} from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
 
 interface Ferry {
   cargo(): Unit[];
@@ -35,21 +38,26 @@ interface Ferry {
 const loading = new WeakMap<Unit, number>();
 
 // The water tile `ship` can reach that's beside `landmass`, nearest `target`, if any: beside a tile its passengers can
-//  step on to, with no other player's city or units on it (civ-clone/web-renderer#374), when `free` says so.
+//  step on to, with no other player's city or units on it (civ-clone/web-renderer#374), when `free` says so. That's
+//  `unloadTransport`'s own `freeLanding`, so the player's own city counts, and the ship doesn't make for a coast where
+//  its cargo won't be unloaded (civ-clone/web-renderer#1620).
 const landingFor = (
   dependencies: Dependencies,
   ship: Unit,
   landmass: Set<Tile>,
   target: Tile,
-  free: boolean = true
+  free: boolean = true,
+  cargo: Unit[] = []
 ): Tile | null => {
   const reachable = reachableTiles(ship),
-    isFree = (tile: Tile): boolean =>
+    // With cargo, a square one of them could step on to from the water (`landsOn`), so that it's unloaded there.
+    isFree = (tile: Tile, from: Tile): boolean =>
       !free ||
-      (dependencies.cityRegistry.getByTile(tile) === null &&
-        dependencies.unitRegistry
-          .getByTile(tile)
-          .every((unit: Unit): boolean => unit.player() === ship.player()));
+      (cargo.length > 0
+        ? cargo.some((unit: Unit): boolean =>
+            landsOn(dependencies, unit, tile, from)
+          )
+        : freeLanding(dependencies, ship.player(), tile));
 
   return (
     [...(reachable ?? [])]
@@ -60,8 +68,10 @@ const landingFor = (
             .getNeighbours()
             .some(
               (neighbour: Tile): boolean =>
-                landmass.has(neighbour) && isFree(neighbour)
-            )
+                landmass.has(neighbour) && isFree(neighbour, tile)
+            ) &&
+          // Not water the rules keep the ship out of (`CanEnter`, civ-clone/web-renderer#1897).
+          mayEnter(ship, tile, dependencies.ruleRegistry)
       )
       .sort(
         (a: Tile, b: Tile): number =>
@@ -221,11 +231,31 @@ const ferryTurn = async (
           a.distanceFrom(ship.tile()) - b.distanceFrom(ship.tile())
       ),
       landmass = continentOf(turn, target),
-      landing = landingFor(dependencies, ship, landmass, target);
+      landing = landingFor(
+        dependencies,
+        ship,
+        landmass,
+        target,
+        true,
+        cargo.filter(
+          (unit: Unit): boolean => passengers.get(unit)?.target === target
+        )
+      );
 
-    if (!landing) {
-      // Nowhere to land them: they give up their plans and go ashore where they can.
-      cargo.forEach((unit: Unit): void => dropPassenger(memory, unit));
+    // Nowhere to land them, or already there and not unloaded (`unloadTransport` comes first): not to wait there for
+    //  ever.
+    if (!landing || landing === ship.tile()) {
+      // Nowhere to land those bound for `target`: they give up their plans, and the island they set out from, so that
+      //  they can go ashore where they can, home included, rather than ride aboard for ever. Passengers bound elsewhere
+      //  keep theirs, for the ship's next landing.
+      cargo
+        .filter(
+          (unit: Unit): boolean => passengers.get(unit)?.target === target
+        )
+        .forEach((unit: Unit): void => {
+          dropPassenger(memory, unit);
+          overseasStateFor(memory).origins.delete(unit);
+        });
 
       return false;
     }

@@ -10,6 +10,7 @@ const AIStrategy_1 = require("@civ-clone/base-strategy-ai/Strategies/lib/AIStrat
 const isUnitAction_1 = require("@civ-clone/base-strategy-ai/Strategies/lib/isUnitAction");
 const Actions_1 = require("@civ-clone/library-unit/Actions");
 const Types_1 = require("@civ-clone/library-unit/Types");
+const unloadTransport_1 = require("../../lib/Unit/unloadTransport");
 const moveUnit_1 = require("../../lib/Unit/moveUnit");
 const orders_1 = require("@civ-clone/base-strategy-ai/lib/Unit/orders");
 // A land unit on a water tile: aboard a ship, or unloaded beside a coast.
@@ -22,20 +23,28 @@ class TravelOverseas extends AIStrategy_1.default {
     }
     async attempt(action) {
         const player = action.player(), unit = action.value(), memory = this.memoryFor(player), known = (0, overseas_1.overseasStateFor)(memory).passengers.get(unit);
-        // At sea: a passenger waits for its ship to put it ashore (`unloadTransport`). Any other land unit goes ashore if
-        //  it can, and otherwise waits: next to a coast held by an enemy, it may have nowhere to step.
+        // At sea: a passenger waits for its ship to put it ashore (`unloadTransport`). Unloaded there, a unit goes ashore
+        //  only on the squares meant for it, and one not meant to land there stays aboard (civ-clone/web-renderer#1620).
+        //  Any other land unit goes ashore if it can, and otherwise waits: next to a coast held by an enemy, it may have
+        //  nowhere to step.
         if (isAtSea(unit)) {
+            const landings = (0, unloadTransport_1.landingsAfterUnload)(this.dependencies(), unit), 
             // One step ashore, by `Disembark` itself: `moveUnit` here could keep picking a move that leaves its moves as
             //  they were, for ever, within the one action.
-            const disembark = known
+            disembark = landings === null && known
                 ? undefined
-                : unit
-                    .tile()
-                    .getNeighbours()
+                : (landings !== null && landings !== void 0 ? landings : 
+                // Not unloaded here this turn, and with no plan: ashore where unloading would have put it, so not
+                //  back on the island it set out from.
+                (0, unloadTransport_1.landingsFor)(this.dependencies(), memory, unit, unit.tile()))
                     .flatMap((tile) => unit.actions(tile))
                     .find((action) => action instanceof Actions_1.Disembark);
             if (disembark) {
                 unit.action(disembark);
+                // Ashore: where it set out from no longer matters.
+                if (!isAtSea(unit)) {
+                    (0, overseas_1.overseasStateFor)(memory).origins.delete(unit);
+                }
             }
             if (unit.active() && unit.moves().value() > 0) {
                 (0, orders_1.noOrders)(this.dependencies(), unit);
