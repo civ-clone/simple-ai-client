@@ -20,6 +20,15 @@ type Candidate = {
   item: BuildItem;
 };
 
+// Two candidates by their classes' names, for the last tie-break: so the choice doesn't depend on the order the rule set
+//  registered them in (civ-clone/web-renderer#1968). Not `localeCompare`, which depends on the host.
+const byName = (a: Candidate, b: Candidate): number =>
+  a.item.item().name < b.item.item().name
+    ? -1
+    : a.item.item().name > b.item.item().name
+    ? 1
+    : 0;
+
 export class BuildRaiders extends Strategy {
   private _dependencies: Dependencies;
 
@@ -67,11 +76,11 @@ export class BuildRaiders extends Strategy {
         attackers.length > 0
           ? attackers.sort(
               (a: Candidate, b: Candidate): number =>
-                b.cost - a.cost || b.attack - a.attack
+                b.cost - a.cost || b.attack - a.attack || byName(a, b)
             )
           : units.sort(
               (a: Candidate, b: Candidate): number =>
-                b.defence - a.defence || b.cost - a.cost
+                b.defence - a.defence || b.cost - a.cost || byName(a, b)
             );
 
     return best?.item ?? null;

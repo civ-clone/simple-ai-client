@@ -84,6 +84,15 @@ import rankBuildItems, {
   RankedBuildItem,
 } from '@civ-clone/core-city-build/lib/rankBuildItems';
 
+// Not `localeCompare`, which depends on the host's locale, as in `rankBuildItems`.
+const compareNames = (a: string, b: string): number =>
+  a < b ? -1 : a > b ? 1 : 0;
+
+// Two build items by their classes' names, for the last tie-break of a sort: so the choice doesn't depend on the order
+//  the rule set registered them in (civ-clone/web-renderer#1968), which is the original game's, not alphabetical.
+const byName = (a: BuildItem, b: BuildItem): number =>
+  compareNames(a.item().name, b.item().name);
+
 // How many of each kind of unit a player wants, which decides when its cities stop building units and turn to
 //  improvements and Wonders. `ChooseProduction` asks for one per player. The leader's personality scales the Settlers
 //  wanted (`Expansion`) and weighs everything a city could build but explorers (`BuildWeight`) on top of it
@@ -313,13 +322,15 @@ export const chooseUnit = (
             (a, b): number =>
               b.strength / b.cost - a.strength / a.cost ||
               b.strength - a.strength ||
-              a.cost - b.cost
+              a.cost - b.cost ||
+              compareNames(a.UnitType.name, b.UnitType.name)
           )
         : candidates.sort(
             (a, b): number =>
               (a.turns === b.turns ? 0 : a.turns - b.turns) ||
               a.cost - b.cost ||
-              b.strength - a.strength
+              b.strength - a.strength ||
+              compareNames(a.UnitType.name, b.UnitType.name)
           );
 
   return best?.UnitType;
@@ -415,10 +426,6 @@ export const rankImprovements = (
   rankScored(dependencies, player, city, buildItems, yields).map(
     ({ buildItem }) => buildItem
   );
-
-// Not `localeCompare`, which depends on the host's locale, as in `rankBuildItems`.
-const compareNames = (a: string, b: string): number =>
-  a < b ? -1 : a > b ? 1 : 0;
 
 // `ranked` together, an item that appears more than once scoring what its entries add up to, highest first, then the
 //  cheaper, then by name, as `rankBuildItems` breaks ties. Anything scoring 0 or less is left out.
@@ -621,7 +628,7 @@ export const buildItemInCity = (
       )
       .sort(
         (a: BuildItem, b: BuildItem): number =>
-          a.cost().value() - b.cost().value()
+          a.cost().value() - b.cost().value() || byName(a, b)
       );
 
     addNeed(
@@ -848,7 +855,7 @@ export const buildItemInCity = (
         )
         .sort(
           (a: BuildItem, b: BuildItem): number =>
-            a.cost().value() - b.cost().value()
+            a.cost().value() - b.cost().value() || byName(a, b)
         ),
       ownTraders =
         dependencies.unitRegistry
@@ -890,7 +897,9 @@ export const buildItemInCity = (
             ) -
               Number(
                 isCovert(a.item() as typeof Unit, dependencies.ruleRegistry)
-              ) || a.cost().value() - b.cost().value()
+              ) ||
+            a.cost().value() - b.cost().value() ||
+            byName(a, b)
         ),
       onOrder = unitsAndOrders(
         dependencies,
@@ -997,7 +1006,8 @@ export const buildItemInCity = (
   const [cheapest] = [...availableFiltered].sort(
     (a: BuildItem, b: BuildItem): number =>
       fallbackRank(a, affordable(a)) - fallbackRank(b, affordable(b)) ||
-      a.cost().value() - b.cost().value()
+      a.cost().value() - b.cost().value() ||
+      byName(a, b)
   );
 
   if (cheapest) {
