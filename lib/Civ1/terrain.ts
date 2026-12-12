@@ -242,31 +242,23 @@ export const shouldBuildCity = (
   player: Player,
   tile: Tile
 ): boolean => {
-  // A site a `CanFoundCity` rule refuses the player (another's territory, with Culture) is no site: its Settlers would
-  //  arrive to find founding a city isn't offered.
-  if (
-    !dependencies.ruleRegistry
-      .process(CanFoundCity, tile, player)
-      .every((allowed: boolean): boolean => allowed)
-  ) {
-    return false;
-  }
-
   // From the world, which a save keeps, not the `earth` option, which it doesn't (civ-clone/web-renderer#175).
   const onEarth = isEarth(tile.map()),
     hasNoCities = dependencies.cityRegistry.getByPlayer(player).length === 0;
 
-  if (onEarth && hasNoCities) {
-    return true;
-  }
-
   return (
-    isCitySiteTerrain(dependencies.terrainFeatureRegistry, tile) &&
-    siteScore(tile, player) >= citySiteThreshold(tile) &&
-    !surroundingArea(tile, CITY_SPACING).some(
-      (tile: Tile): boolean =>
-        dependencies.cityRegistry.getByTile(tile) !== null
-    )
+    ((onEarth && hasNoCities) ||
+      (isCitySiteTerrain(dependencies.terrainFeatureRegistry, tile) &&
+        siteScore(tile, player) >= citySiteThreshold(tile) &&
+        !surroundingArea(tile, CITY_SPACING).some(
+          (tile: Tile): boolean =>
+            dependencies.cityRegistry.getByTile(tile) !== null
+        ))) &&
+    // Asked last, as most tiles fail the cheaper checks: a site a `CanFoundCity` rule refuses the player (another's
+    //  territory, with Culture) is no site, as its Settlers would arrive to find founding a city isn't offered.
+    dependencies.ruleRegistry
+      .process(CanFoundCity, tile, player)
+      .every((allowed: boolean): boolean => allowed)
   );
 };
 
