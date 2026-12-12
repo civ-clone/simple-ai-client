@@ -21,6 +21,7 @@ import {
 } from '@civ-clone/civ1-government/Governments';
 import { Food, Production, Trade } from '@civ-clone/civ1-world/Yields';
 import isEarth from '@civ-clone/civ1-world/lib/earth';
+import CanFoundCity from '@civ-clone/core-city/Rules/CanFoundCity';
 import {
   TerrainJob,
   TerrainJobValue,
@@ -245,17 +246,19 @@ export const shouldBuildCity = (
   const onEarth = isEarth(tile.map()),
     hasNoCities = dependencies.cityRegistry.getByPlayer(player).length === 0;
 
-  if (onEarth && hasNoCities) {
-    return true;
-  }
-
   return (
-    isCitySiteTerrain(dependencies.terrainFeatureRegistry, tile) &&
-    siteScore(tile, player) >= citySiteThreshold(tile) &&
-    !surroundingArea(tile, CITY_SPACING).some(
-      (tile: Tile): boolean =>
-        dependencies.cityRegistry.getByTile(tile) !== null
-    )
+    ((onEarth && hasNoCities) ||
+      (isCitySiteTerrain(dependencies.terrainFeatureRegistry, tile) &&
+        siteScore(tile, player) >= citySiteThreshold(tile) &&
+        !surroundingArea(tile, CITY_SPACING).some(
+          (tile: Tile): boolean =>
+            dependencies.cityRegistry.getByTile(tile) !== null
+        ))) &&
+    // Asked last, as most tiles fail the cheaper checks: a site a `CanFoundCity` rule refuses the player (another's
+    //  territory, with Culture) is no site, as its Settlers would arrive to find founding a city isn't offered.
+    dependencies.ruleRegistry
+      .process(CanFoundCity, tile, player)
+      .every((allowed: boolean): boolean => allowed)
   );
 };
 

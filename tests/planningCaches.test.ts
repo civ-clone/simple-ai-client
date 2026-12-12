@@ -6,6 +6,9 @@ import { shouldBuildCity, surroundingArea } from '../lib/Civ1/terrain';
 import { Food, Production, Trade } from '@civ-clone/civ1-world/Yields';
 import { Despotism } from '@civ-clone/civ1-government/Governments';
 import { Grassland } from '@civ-clone/civ1-world/Terrains';
+import CanFoundCity from '@civ-clone/core-city/Rules/CanFoundCity';
+import Effect from '@civ-clone/core-rule/Effect';
+import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import * as spies from 'chai-spies';
 import { expect, spy, use } from 'chai';
@@ -58,6 +61,30 @@ describe('planning caches', (): void => {
   });
 
   describe('shouldBuildCity', (): void => {
+    it('should build no city on a site a `CanFoundCity` rule refuses the player', async (): Promise<void> => {
+      const { dependencies, player, world } = await unitGame(
+          '144G',
+          12,
+          12,
+          Despotism
+        ),
+        site = world.get(5, 6);
+
+      expect(shouldBuildCity(dependencies, player, site)).true;
+
+      dependencies.ruleRegistry.register(
+        new CanFoundCity(
+          new Effect(
+            (tile: Tile, by: Player): boolean =>
+              !(tile === site && by === player)
+          )
+        )
+      );
+
+      expect(shouldBuildCity(dependencies, player, site)).false;
+      expect(shouldBuildCity(dependencies, player, world.get(7, 6))).true;
+    });
+
     it('should build no Tileset for a site it has been asked about before', async (): Promise<void> => {
       const { dependencies, player, world } = await unitGame(
           '144G',
