@@ -1,8 +1,10 @@
 import {
   Battleship,
   Cannon,
+  Chariot,
   Diplomat,
   Horseman,
+  Knight,
   Musketman,
   Nuclear,
   Swordman,
@@ -86,6 +88,12 @@ describe('BuildRaiders', (): void => {
     ).to.equal(Cannon);
     expect(chosen([item(Horseman, 20), item(Warrior, 10)])).to.equal(Horseman);
     expect(chosen([item(Horseman, 20), item(Cannon, 20)])).to.equal(Cannon);
+  });
+
+  it("breaks a tie by name, whatever order the rule set's list is in (civ-clone/web-renderer#1968)", (): void => {
+    // Chariot 4/1 and Knight 4/2, at the same price: the Chariot either way round.
+    expect(chosen([item(Knight, 40), item(Chariot, 40)])).to.equal(Chariot);
+    expect(chosen([item(Chariot, 40), item(Knight, 40)])).to.equal(Chariot);
   });
 
   it('builds land units only: no ship, no missile', (): void => {

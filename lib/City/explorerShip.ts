@@ -19,6 +19,11 @@ import { TargetBoard } from '@civ-clone/base-strategy-ai/lib/Memory';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 
+// Two build items by their classes' names, for the last tie-break of a sort: so the choice doesn't depend on the order
+//  the rule set registered them in (civ-clone/web-renderer#1968). Not `localeCompare`, which depends on the host.
+const byName = (a: BuildItem, b: BuildItem): number =>
+  a.item().name < b.item().name ? -1 : a.item().name > b.item().name ? 1 : 0;
+
 const isShip = (item: object): boolean =>
   Object.prototype.isPrototypeOf.call(Naval, item);
 
@@ -103,7 +108,7 @@ export const explorerShipFor = (
     .filter((buildItem: BuildItem): boolean => isShip(buildItem.item()))
     .sort(
       (a: BuildItem, b: BuildItem): number =>
-        a.cost().value() - b.cost().value()
+        a.cost().value() - b.cost().value() || byName(a, b)
     );
 
   if (
@@ -175,7 +180,7 @@ export const ferryShipFor = (
       .filter((buildItem: BuildItem): boolean => isTransport(buildItem.item()))
       .sort(
         (a: BuildItem, b: BuildItem): number =>
-          a.cost().value() - b.cost().value()
+          a.cost().value() - b.cost().value() || byName(a, b)
       );
 
   if (waiting.length === 0 || !ship) {
