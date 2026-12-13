@@ -21,6 +21,7 @@ import {
 } from '@civ-clone/civ1-government/Governments';
 import { Food, Production, Trade } from '@civ-clone/civ1-world/Yields';
 import isEarth from '@civ-clone/civ1-world/lib/earth';
+import { mayWorkTerrain } from '@civ-clone/base-strategy-terrain-work/Rules/TerrainWorkSite';
 import CanFoundCity from '@civ-clone/core-city/Rules/CanFoundCity';
 import {
   TerrainJob,
@@ -290,7 +291,9 @@ export const shouldIrrigate = (
               improvement instanceof Irrigation
           ) &&
           dependencies.cityRegistry.getByTile(tile) === null)
-    )
+    ) &&
+    // Asked last: work the rules refuse the player there (`TerrainWorkSite`, outside its borders with Culture).
+    mayWorkTerrain(dependencies.ruleRegistry, tile, player, 'irrigation')
   );
 };
 
@@ -309,7 +312,8 @@ export const shouldMine = (
       .some(
         (improvement: TileImprovement): boolean => improvement instanceof Mine
       ) &&
-    isACityTile(dependencies, player, tile)
+    isACityTile(dependencies, player, tile) &&
+    mayWorkTerrain(dependencies.ruleRegistry, tile, player, 'mine')
   );
 };
 
@@ -323,7 +327,9 @@ export const shouldRoad = (
       .getByTile(tile)
       .some(
         (improvement: TileImprovement): boolean => improvement instanceof Road
-      ) && isACityTile(dependencies, player, tile)
+      ) &&
+    isACityTile(dependencies, player, tile) &&
+    mayWorkTerrain(dependencies.ruleRegistry, tile, player, 'road')
   );
 };
 
