@@ -34,7 +34,30 @@ describe('TerrainWorkSite', (): void => {
 
     expect(shouldIrrigate(setup.dependencies, setup.player, tile)).false;
     expect(shouldRoad(setup.dependencies, setup.player, tile)).true;
-    expect(shouldMine(setup.dependencies, setup.player, tile)).false;
     expect(asked).to.include.members(['irrigation', 'road']);
+  });
+
+  it('should leave out a mine a rule refuses', async (): Promise<void> => {
+    // Grassland, but for Hills at 4,1, which a city at 3,2 works.
+    const setup = await unitGame('7G4GH2G7G7G7G', 5, 7, Monarchy),
+      hills: Tile = setup.world.get(4, 1),
+      asked: string[] = [];
+
+    setup.addCity(3, 2, 1);
+
+    expect(shouldMine(setup.dependencies, setup.player, hills)).true;
+
+    setup.game.rules.register(
+      new TerrainWorkSite(
+        new Effect((tile: Tile, player: Player, job: string): boolean => {
+          asked.push(job);
+
+          return job === 'road';
+        })
+      )
+    );
+
+    expect(shouldMine(setup.dependencies, setup.player, hills)).false;
+    expect(asked).to.include('mine');
   });
 });
