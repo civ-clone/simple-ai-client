@@ -14,6 +14,7 @@ import {
   Fighter,
   Knight,
   Musketman,
+  Settlers,
   Spearman,
   Transport,
   Warrior,
@@ -25,6 +26,7 @@ import { refuelInOwnCity } from '@civ-clone/base-unit-fuel/lib/refuel';
 import { carriesUnits, isFerry, isFerryType } from '../lib/Unit/carriesUnits';
 import Action from '@civ-clone/core-unit/Action';
 import ActionRule from '@civ-clone/core-unit/Rules/Action';
+import Busy from '@civ-clone/core-unit/Rules/Busy';
 import SingleUse from '@civ-clone/base-unit-trait-single-use/SingleUse';
 import { unitTraits } from '@civ-clone/core-unit/Rules/UnitTraits';
 import Barracks from '@civ-clone/base-city-improvement-barracks/Barracks';
@@ -242,37 +244,55 @@ describe('rounds mechanisms', (): void => {
       expect(phalanx.tile()).equal(withBarracks.tile());
     });
 
-    it('should order a damaged unit resting in its city to Heal, only where the game offers it', async (): Promise<void> => {
+    it('should order a damaged fighting unit resting in its city to Heal, only where the game offers it', async (): Promise<void> => {
       const setup = await unitGame('30G', 1, 30, Monarchy),
         { addCity, addUnit, game, takeTurns } = setup,
         city = addCity(2, 0),
         resting = addUnit(Spearman, 2, 0),
+        settlers = addUnit(Settlers, 2, 0),
         healed: Unit[] = [];
 
-      // base-unit-action-heal's order, as the computer player finds it: by its name.
+      // base-unit-action-heal's order and the busy state it holds a unit in, as the computer player finds them: the order
+      //  by its name, and the game as having it by its rule's id.
+      class Healing extends Busy {}
+
       class HealUnit extends Action {
         perform(): void {
-          healed.push(this.unit());
+          const unit = this.unit();
 
-          this.unit().setActive(false);
-          this.unit().moves().set(0);
+          healed.push(unit);
+
+          unit.setActive(false);
+          unit.moves().set(0);
+          unit.setBusy(
+            new Healing(
+              new Criterion((): boolean => false),
+              new Effect((): void => {})
+            )
+          );
         }
       }
 
       game.rules.register(...hitPointsAndFirepower());
 
       resting.setDamage(2);
+      settlers.setDamage(2);
 
       // Not offered: it stands where it is with no orders, as before.
       await takeTurns(1);
 
       expect(resting.tile()).equal(city.tile());
+      expect(resting.busy()).null;
       expect(healed).eql([]);
 
       game.rules.register(
         new ActionRule(
+          'test:unit/action/heal',
           new Criterion(
             (unit: Unit, to: Tile, from: Tile): boolean => to === from
+          ),
+          new Criterion(
+            (unit: Unit): boolean => !(unit.busy() instanceof Healing)
           ),
           new Effect(
             (unit: Unit, to: Tile, from: Tile): HealUnit =>
@@ -281,9 +301,11 @@ describe('rounds mechanisms', (): void => {
         )
       );
 
-      await takeTurns(1);
+      await takeTurns(3);
 
+      // Ordered once, and held there by it; Settlers, which may have an errand, aren't.
       expect(resting.tile()).equal(city.tile());
+      expect(resting.busy()).instanceof(Healing);
       expect(healed).eql([resting]);
     });
   });

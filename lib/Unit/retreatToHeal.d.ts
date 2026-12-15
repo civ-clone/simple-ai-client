@@ -21,7 +21,10 @@ export declare const healsThisTurn: (
   dependencies: Dependencies,
   unit: Unit
 ) => boolean;
-export declare const healOrderFor: (unit: Unit) => Action | null;
+export declare const healOrderFor: (
+  dependencies: Dependencies,
+  unit: Unit
+) => Action | null;
 export declare const healingCities: (
   dependencies: Dependencies,
   player: Player,
