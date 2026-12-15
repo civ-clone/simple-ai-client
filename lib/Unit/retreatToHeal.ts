@@ -3,6 +3,7 @@
 //  unit that didn't move in the last one, faster in a city, and fully in one with the facility for the unit's kind
 //  (base-unit-healing, as Civ2 wires it): Barracks, Port Facility or Airport.
 import { Air, Land, Naval } from '@civ-clone/library-unit/Types';
+import Action from '@civ-clone/core-unit/Action';
 import Airbase from '@civ-clone/base-tile-improvement-airbase/Airbase';
 import Airport from '@civ-clone/base-city-improvement-airport/Airport';
 import Barracks from '@civ-clone/base-city-improvement-barracks/Barracks';
@@ -94,6 +95,16 @@ export const healsThisTurn = (
   (restsHere(dependencies, unit) ||
     (fuelFor(dependencies, unit) === null && needsHealing(unit)));
 
+// The Heal order `unit` is offered where it stands (base-unit-action-heal's `HealUnit`, which holds a unit where it is
+//  until it has healed), or `null`. Only a game with it offers it (one with the Promotions add-on ticked), so in any
+//  other this is always `null`. Found by its name, as this package doesn't depend on it.
+export const healOrderFor = (unit: Unit): Action | null =>
+  unit
+    .actions(unit.tile())
+    .find(
+      (action: Action): boolean => action.sourceClass().name === 'HealUnit'
+    ) ?? null;
+
 // The player's cities `unit` could heal in, best first: the nearest, counting one with the facility for its kind
 //  `FACILITY_PREFERENCE` squares nearer, up to `RETREAT_RANGE` away. A ship only looks at coastal cities.
 export const healingCities = (
@@ -119,7 +130,8 @@ export const healingCities = (
 };
 
 // A damaged unit's turn: in one of its player's cities or on a Fortress it stands where it is (no orders, so it doesn't
-//  count as having moved and heals next turn); elsewhere it heads for the best city it has a way to
+//  count as having moved and heals next turn), and where the game offers the Heal order it's given that instead, which
+//  holds it there until it has healed; elsewhere it heads for the best city it has a way to
 //  (`healingCities`), and stands where it is if there's none. It never leaves a city, so it can't strip a city of its
 //  last defender to heal. Returns whether it handled the unit.
 export const retreatToHeal = async (
@@ -135,7 +147,14 @@ export const retreatToHeal = async (
 
   if (restsHere(dependencies, unit)) {
     memory.unitPathData.delete(unit);
-    noOrders(dependencies, unit);
+
+    const heal = healOrderFor(unit);
+
+    if (heal !== null) {
+      unit.action(heal);
+    } else {
+      noOrders(dependencies, unit);
+    }
 
     return true;
   }

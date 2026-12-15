@@ -24,6 +24,7 @@ import { healsThisTurn, healingCities } from '../lib/Unit/retreatToHeal';
 import { refuelInOwnCity } from '@civ-clone/base-unit-fuel/lib/refuel';
 import { carriesUnits, isFerry, isFerryType } from '../lib/Unit/carriesUnits';
 import Action from '@civ-clone/core-unit/Action';
+import ActionRule from '@civ-clone/core-unit/Rules/Action';
 import SingleUse from '@civ-clone/base-unit-trait-single-use/SingleUse';
 import { unitTraits } from '@civ-clone/core-unit/Rules/UnitTraits';
 import Barracks from '@civ-clone/base-city-improvement-barracks/Barracks';
@@ -32,6 +33,7 @@ import Effect from '@civ-clone/core-rule/Effect';
 import Fuel from '@civ-clone/base-unit-fuel/lib/Fuel';
 import { Monarchy } from '@civ-clone/civ1-government/Governments';
 import Player from '@civ-clone/core-player/Player';
+import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import UnitYield from '@civ-clone/core-unit/Rules/Yield';
 import Yield from '@civ-clone/core-yield/Yield';
@@ -238,6 +240,51 @@ describe('rounds mechanisms', (): void => {
 
       expect(resting.tile()).equal(world.get(2, 0));
       expect(phalanx.tile()).equal(withBarracks.tile());
+    });
+
+    it('should order a damaged unit resting in its city to Heal, only where the game offers it', async (): Promise<void> => {
+      const setup = await unitGame('30G', 1, 30, Monarchy),
+        { addCity, addUnit, game, takeTurns } = setup,
+        city = addCity(2, 0),
+        resting = addUnit(Spearman, 2, 0),
+        healed: Unit[] = [];
+
+      // base-unit-action-heal's order, as the computer player finds it: by its name.
+      class HealUnit extends Action {
+        perform(): void {
+          healed.push(this.unit());
+
+          this.unit().setActive(false);
+          this.unit().moves().set(0);
+        }
+      }
+
+      game.rules.register(...hitPointsAndFirepower());
+
+      resting.setDamage(2);
+
+      // Not offered: it stands where it is with no orders, as before.
+      await takeTurns(1);
+
+      expect(resting.tile()).equal(city.tile());
+      expect(healed).eql([]);
+
+      game.rules.register(
+        new ActionRule(
+          new Criterion(
+            (unit: Unit, to: Tile, from: Tile): boolean => to === from
+          ),
+          new Effect(
+            (unit: Unit, to: Tile, from: Tile): HealUnit =>
+              new HealUnit(from, to, unit, game.rules)
+          )
+        )
+      );
+
+      await takeTurns(1);
+
+      expect(resting.tile()).equal(city.tile());
+      expect(healed).eql([resting]);
     });
   });
 
