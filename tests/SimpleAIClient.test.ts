@@ -814,12 +814,11 @@ describe('SimpleAIClient', (): void => {
     ...scienceCityCaptured(playerResearchRegistry, undefined, clientRegistry),
     ...scienceCityProcessYield(playerResearchRegistry, ruleRegistry),
     ...sciencePlayerAction(playerResearchRegistry),
-    // Filter out the `Rule` that adds random `Advance`s for the `Player`.
     ...sciencePlayerAdded(
       advanceRegistry,
       playerResearchRegistry,
       ruleRegistry
-    ).filter((_, i) => i !== 1),
+    ),
     ...scienceResearchComplete(),
     ...scienceResearchCost(),
     ...scienceResearchRequirements(),
