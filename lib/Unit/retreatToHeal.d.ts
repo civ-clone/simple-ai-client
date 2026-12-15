@@ -1,3 +1,4 @@
+import Action from '@civ-clone/core-unit/Action';
 import City from '@civ-clone/core-city/City';
 import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
@@ -20,6 +21,10 @@ export declare const healsThisTurn: (
   dependencies: Dependencies,
   unit: Unit
 ) => boolean;
+export declare const healOrderFor: (
+  dependencies: Dependencies,
+  unit: Unit
+) => Action | null;
 export declare const healingCities: (
   dependencies: Dependencies,
   player: Player,
