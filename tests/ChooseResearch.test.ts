@@ -212,6 +212,37 @@ describe('ChooseResearch', (): void => {
     expect(setup.draws()).to.equal(1);
   });
 
+  it('should never research an advance graded below 0 while another can win, and the first if none can', (): void => {
+    const grades = (democracy: number, feudalism: number) => (): Rule[] =>
+        [
+          new AdvanceGrade(
+            new Effect((player: Player, AdvanceType: typeof Advance) =>
+              AdvanceType === Democracy ? democracy : feudalism
+            )
+          ),
+        ],
+      // Every draw comes out 0, so Democracy, the first, would win at a grade of 0.
+      oneBelow = setUp(
+        AbrahamLincoln,
+        [Democracy, Feudalism],
+        0,
+        false,
+        grades(-1, 0)
+      ),
+      allBelow = setUp(
+        AbrahamLincoln,
+        [Democracy, Feudalism],
+        0.99,
+        false,
+        grades(-1, -2)
+      );
+
+    expect(oneBelow.choose()).to.equal('Feudalism');
+    expect(oneBelow.draws()).to.equal(2);
+    expect(allBelow.choose()).to.equal('Democracy');
+    expect(allBelow.draws()).to.equal(2);
+  });
+
   it('should still choose once science has stopped', (): void => {
     // Genghis Khan has Robotics, so his science has stopped, but the engine still asks for a choice.
     const setup = setUp(GenghisKhan, [TheWheel], 0.5);

@@ -6,6 +6,7 @@ import AdvanceGrade from '@civ-clone/base-leader-personality/Rules/Player/Advanc
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
 import Player from '@civ-clone/core-player/Player';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
+import pickByGrade from '@civ-clone/base-leader-personality/lib/pickByGrade';
 
 // Each advance's grade, the `AdvanceGrade` rules that apply to it added together, or `null` for an advance no rule
 //  applies to.
@@ -26,32 +27,19 @@ const grades = (
       : matched.reduce((total: number, grade: number) => total + grade, 0);
   });
 
-// v474.05's pick (OpenCivOne `Segment_1ade.cs` `F0_1ade_1584`): each advance draws a whole number below 4 × its grade,
-//  and the first highest draw wins, so a grade of 0 (or none) wins only if every other draw is 0 too. One draw per
-//  advance.
+// v474.05's pick (`pickByGrade`): each advance draws a whole number below 4 × its grade, the first highest draw wins,
+//  and an advance graded below 0 never wins. One draw per advance. If every advance is graded below 0, the first is
+//  researched, as something must be.
 const byGrade = (
   dependencies: Dependencies,
   choices: (typeof Advance)[],
   gradeOf: (number | null)[]
-): typeof Advance => {
-  let best = -1,
-    chosen = choices[0];
-
-  choices.forEach((AdvanceType: typeof Advance, index: number): void => {
-    const draw = Math.floor(
-      dependencies.randomNumberGenerator() *
-        Math.max(0, gradeOf[index] ?? 0) *
-        4
-    );
-
-    if (draw > best) {
-      best = draw;
-      chosen = AdvanceType;
-    }
-  });
-
-  return chosen;
-};
+): typeof Advance =>
+  pickByGrade(
+    choices,
+    (AdvanceType: typeof Advance, index: number): number => gradeOf[index] ?? 0,
+    dependencies.randomNumberGenerator
+  ) ?? choices[0];
 
 // Chooses among the `wanted` advances available or, if there are none, among everything available, and only draws from
 //  the random number generator when there's something to choose from: once per advance by grade, or once at random
