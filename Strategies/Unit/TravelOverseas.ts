@@ -16,6 +16,7 @@ import isUnitAction from '@civ-clone/base-strategy-ai/Strategies/lib/isUnitActio
 import { Disembark } from '@civ-clone/library-unit/Actions';
 import { Land } from '@civ-clone/library-unit/Types';
 import Tile from '@civ-clone/core-world/Tile';
+import { assault, assaultFor } from '../../lib/Unit/assault';
 import {
   landingsAfterUnload,
   landingsFor,
@@ -49,6 +50,31 @@ export class TravelOverseas extends AIStrategy {
     //  Any other land unit goes ashore if it can, and otherwise waits: next to a coast held by an enemy, it may have
     //  nowhere to step.
     if (isAtSea(unit)) {
+      // Attacking from the ship, or taking an empty city from it, comes before landing: a unit that would is woken for it
+      //  (`unloadTransport`), and one that stays awake beside the shore carries on each turn
+      //  (civ-clone/web-renderer#2109).
+      const attack = assaultFor(this.dependencies(), memory, unit);
+
+      if (attack !== null) {
+        assault(this.dependencies(), unit, attack);
+
+        if (unit.destroyed()) {
+          return true;
+        }
+
+        // In the city it took: its voyage is over.
+        if (!isAtSea(unit)) {
+          dropPassenger(memory, unit);
+          overseasStateFor(memory).origins.delete(unit);
+        }
+
+        if (unit.active() && unit.moves().value() > 0) {
+          noOrders(this.dependencies(), unit);
+        }
+
+        return true;
+      }
+
       const landings = landingsAfterUnload(this.dependencies(), unit),
         // One step ashore, by `Disembark` itself: `moveUnit` here could keep picking a move that leaves its moves as
         //  they were, for ever, within the one action.
@@ -67,8 +93,9 @@ export class TravelOverseas extends AIStrategy {
       if (disembark) {
         unit.action(disembark);
 
-        // Ashore: where it set out from no longer matters.
+        // Ashore: where it set out from and was going no longer matter.
         if (!isAtSea(unit)) {
+          dropPassenger(memory, unit);
           overseasStateFor(memory).origins.delete(unit);
         }
       }

@@ -23,6 +23,7 @@ import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import { continentOf } from '../City/explorers';
 import { freeLanding, landsOn } from './unloadTransport';
+import { wouldAssault } from './assault';
 import moveUnit from './moveUnit';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
 import reachableTiles, {
@@ -76,6 +77,36 @@ const landingFor = (
       .sort(
         (a: Tile, b: Tile): number =>
           a.distanceFrom(target) - b.distanceFrom(target) ||
+          a.distanceFrom(ship.tile()) - b.distanceFrom(ship.tile())
+      )[0] ?? null
+  );
+};
+
+// The water beside `target` that `ship` can reach from which one of `cargo` would attack it, or take it if it's an empty
+//  city (`lib/Unit/assault`), nearest the ship, if any. The original sends its troop ships to the enemy city itself, and
+//  wakes everyone aboard beside it (OpenCiv2 `ai_orders_ship_goal_war`, `ai_orders_transport_unload`).
+const assaultBerth = (
+  dependencies: Dependencies,
+  ship: Unit,
+  target: Tile,
+  cargo: Unit[]
+): Tile | null => {
+  const reachable = reachableTiles(ship);
+
+  return (
+    target
+      .getNeighbours()
+      .filter(
+        (tile: Tile): boolean =>
+          tile.isWater() &&
+          (tile === ship.tile() || (reachable?.has(tile) ?? false)) &&
+          mayEnter(ship, tile, dependencies.ruleRegistry) &&
+          cargo.some((unit: Unit): boolean =>
+            wouldAssault(dependencies, unit, target, tile)
+          )
+      )
+      .sort(
+        (a: Tile, b: Tile): number =>
           a.distanceFrom(ship.tile()) - b.distanceFrom(ship.tile())
       )[0] ?? null
   );
@@ -231,16 +262,12 @@ const ferryTurn = async (
           a.distanceFrom(ship.tile()) - b.distanceFrom(ship.tile())
       ),
       landmass = continentOf(turn, target),
-      landing = landingFor(
-        dependencies,
-        ship,
-        landmass,
-        target,
-        true,
-        cargo.filter(
-          (unit: Unit): boolean => passengers.get(unit)?.target === target
-        )
-      );
+      bound = cargo.filter(
+        (unit: Unit): boolean => passengers.get(unit)?.target === target
+      ),
+      landing =
+        assaultBerth(dependencies, ship, target, bound) ??
+        landingFor(dependencies, ship, landmass, target, true, bound);
 
     // Nowhere to land them, or already there and not unloaded (`unloadTransport` comes first): not to wait there for
     //  ever.
@@ -248,14 +275,10 @@ const ferryTurn = async (
       // Nowhere to land those bound for `target`: they give up their plans, and the island they set out from, so that
       //  they can go ashore where they can, home included, rather than ride aboard for ever. Passengers bound elsewhere
       //  keep theirs, for the ship's next landing.
-      cargo
-        .filter(
-          (unit: Unit): boolean => passengers.get(unit)?.target === target
-        )
-        .forEach((unit: Unit): void => {
-          dropPassenger(memory, unit);
-          overseasStateFor(memory).origins.delete(unit);
-        });
+      bound.forEach((unit: Unit): void => {
+        dropPassenger(memory, unit);
+        overseasStateFor(memory).origins.delete(unit);
+      });
 
       return false;
     }
