@@ -7,6 +7,11 @@ export declare const hasAssaulted: (
   dependencies: Dependencies,
   unit: Unit
 ) => boolean;
+export declare const isHeld: (
+  dependencies: Dependencies,
+  unit: Unit,
+  to: Tile
+) => boolean;
 export declare const wouldAssault: (
   dependencies: Dependencies,
   unit: Unit,

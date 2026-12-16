@@ -23,7 +23,7 @@ import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import { continentOf } from '../City/explorers';
 import { freeLanding, landsOn } from './unloadTransport';
-import { wouldAssault } from './assault';
+import { hasAssaulted, isHeld, wouldAssault } from './assault';
 import moveUnit from './moveUnit';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
 import reachableTiles, {
@@ -91,19 +91,29 @@ const assaultBerth = (
   target: Tile,
   cargo: Unit[]
 ): Tile | null => {
+  // The cargo first: nearly always the answer is no, and what the ship can reach is a search of the whole sea.
+  const berths = target
+    .getNeighbours()
+    .filter(
+      (tile: Tile): boolean =>
+        tile.isWater() &&
+        cargo.some((unit: Unit): boolean =>
+          wouldAssault(dependencies, unit, target, tile)
+        )
+    );
+
+  if (berths.length === 0) {
+    return null;
+  }
+
   const reachable = reachableTiles(ship);
 
   return (
-    target
-      .getNeighbours()
+    berths
       .filter(
         (tile: Tile): boolean =>
-          tile.isWater() &&
           (tile === ship.tile() || (reachable?.has(tile) ?? false)) &&
-          mayEnter(ship, tile, dependencies.ruleRegistry) &&
-          cargo.some((unit: Unit): boolean =>
-            wouldAssault(dependencies, unit, target, tile)
-          )
+          mayEnter(ship, tile, dependencies.ruleRegistry)
       )
       .sort(
         (a: Tile, b: Tile): number =>
@@ -268,6 +278,22 @@ const ferryTurn = async (
       landing =
         assaultBerth(dependencies, ship, target, bound) ??
         landingFor(dependencies, ship, landmass, target, true, bound);
+
+    // Nowhere to land them, and those who might attack `target` from the ship can't be asked until they have their moves
+    //  back: they've just boarded, gone back to sleep (`unloadTransport`) or attacked. The ship waits for next turn rather
+    //  than have them give up their plans for good.
+    if (
+      !landing &&
+      bound.some(
+        (unit: Unit): boolean =>
+          isHeld(dependencies, unit, target) &&
+          (unit.moves().value() === 0 || hasAssaulted(dependencies, unit))
+      )
+    ) {
+      noOrders(dependencies, ship);
+
+      return true;
+    }
 
     // Nowhere to land them, or already there and not unloaded (`unloadTransport` comes first): not to wait there for
     //  ever.

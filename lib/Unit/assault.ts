@@ -1,13 +1,15 @@
 // Generic: attacking the shore from a ship, or taking an empty city from one, without landing first
 //  (civ-clone/web-renderer#2109). Whether a unit may is the ruleset's to say, by the actions it offers at sea: in Civ2
-//  only Marines attack from a ship, in Civ1 nothing does, and in both any unit that can fight takes an empty city.
+//  only Marines attack from a ship, in Civ1 nothing does, and in both any land unit takes an empty city, Settlers included.
+//  Land units only: an aircraft aboard a Carrier flies from it as it would from anywhere, with no shore it's meant for.
+import { Attack, CaptureCity } from '@civ-clone/library-unit/Actions';
 import Action from '@civ-clone/core-unit/Action';
-import Attack from '@civ-clone/base-unit-action-attack/Attack';
-import CaptureCity from '@civ-clone/base-unit-action-capture-city/CaptureCity';
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
+import { Land } from '@civ-clone/library-unit/Types';
 import Memory from '@civ-clone/base-strategy-ai/lib/Memory';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
+import { isA } from '@civ-clone/core-unit/traits';
 import { actionToTake } from './moveUnit';
 import { shoreFor } from './shore';
 import { fightsInRounds, oddsWorthTaking } from './attackOdds';
@@ -21,7 +23,11 @@ export const hasAssaulted = (dependencies: Dependencies, unit: Unit): boolean =>
   assaulted.get(unit) === dependencies.turn.value();
 
 // Whether another player holds `to`, with a unit or a city: only then is there anything to ask a unit's actions about.
-const isHeld = (dependencies: Dependencies, unit: Unit, to: Tile): boolean => {
+export const isHeld = (
+  dependencies: Dependencies,
+  unit: Unit,
+  to: Tile
+): boolean => {
   const city = dependencies.cityRegistry.getByTile(to);
 
   return (
@@ -78,6 +84,7 @@ export const wouldAssault = (
   to: Tile,
   from: Tile
 ): boolean =>
+  isA(unit, Land) &&
   !hasAssaulted(dependencies, unit) &&
   assaultOn(dependencies, unit, to, from) !== null;
 
@@ -89,7 +96,11 @@ export const assaultFor = (
   unit: Unit
 ): Action | null => {
   // In port it's on land, whatever it's aboard.
-  if (!unit.tile().isWater() || hasAssaulted(dependencies, unit)) {
+  if (
+    !isA(unit, Land) ||
+    !unit.tile().isWater() ||
+    hasAssaulted(dependencies, unit)
+  ) {
     return null;
   }
 

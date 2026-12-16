@@ -1,8 +1,13 @@
 // Attacking the shore from a ship, and taking an empty city from one (civ-clone/web-renderer#2109). Built on a small Civ1
 //  game with battles fought in rounds, as Civ2's are, and a rule of the test's own that offers an attack from a ship to
 //  units with a trait (Civ2's `Amphibious`): here a Catapult stands in for Marines.
-import { Attack, CaptureCity } from '@civ-clone/library-unit/Actions';
 import {
+  Attack,
+  CaptureCity,
+  SneakAttack,
+} from '@civ-clone/library-unit/Actions';
+import {
+  Bomber,
   Catapult,
   Horseman,
   Trireme,
@@ -78,29 +83,31 @@ const setUp = async ({
       new ActionRule(
         new Criterion(
           (unit: Unit, to: Tile, from: Tile = unit.tile()): boolean =>
-            unit instanceof Catapult &&
+            (unit instanceof Catapult || unit instanceof Bomber) &&
             unit.moves().value() > 0 &&
             from.isWater() &&
             to.isLand() &&
             to.isNeighbourOf(from) &&
-            !game.interactions
-              .getByPlayers(player, rival)
-              .some((interaction) => interaction instanceof Peace) &&
             game.units
               .getByTile(to)
               .some((other: Unit): boolean => other.player() !== unit.player())
         ),
         new Effect(
           (unit: Unit, to: Tile, from: Tile = unit.tile()): Action =>
-            new Attack(
-              from,
-              to,
-              unit,
-              game.rules,
-              game.units,
-              // The attacker wins every round.
-              () => 0.999
-            ) as unknown as Action
+            (game.interactions
+              .getByPlayers(player, rival)
+              .some((interaction) => interaction instanceof Peace)
+              ? // Civ2 offers the attack across a treaty too, as one that breaks it.
+                new SneakAttack(from, to, unit, rival, game.rules, game.units)
+              : new Attack(
+                  from,
+                  to,
+                  unit,
+                  game.rules,
+                  game.units,
+                  // The attacker wins every round.
+                  () => 0.999
+                )) as unknown as Action
         )
       )
     );
@@ -241,20 +248,66 @@ describe('attacking from a ship (civ-clone/web-renderer#2109)', (): void => {
     expect(weak.unload()).false;
   });
 
-  it('keeps a peace', async (): Promise<void> => {
+  it('keeps a peace: no attack that breaks it, and no empty city taken', async (): Promise<void> => {
+    for (const held of [true, false]) {
+      const setup = await setUp(),
+        {
+          board,
+          city,
+          dependencies,
+          game,
+          guard,
+          memory,
+          player,
+          rival,
+          unload,
+        } = setup;
+
+      // Held all along, or with the city empty between its neighbours.
+      if (held) {
+        holdCoast(setup);
+      } else {
+        guard(6, 1);
+        guard(6, 3);
+      }
+
+      const unit = board(held ? Catapult : Horseman);
+
+      expect(assaultFor(dependencies, memory, unit)).not.null;
+
+      game.interactions.register(
+        new Peace(player, rival, new Never(), game.rules)
+      );
+
+      // Still on offer: it's the computer player that leaves it.
+      expect(
+        unit
+          .actions(city.tile())
+          .some((action) =>
+            held ? action instanceof SneakAttack : action instanceof CaptureCity
+          )
+      ).true;
+      expect(assaultFor(dependencies, memory, unit)).null;
+      expect(unload()).false;
+    }
+  });
+
+  it("leaves aircraft aboard be: they've no shore they're meant for", async (): Promise<void> => {
     const setup = await setUp(),
-      { board, dependencies, game, memory, player, rival, unload } = setup;
+      { board, city, dependencies, memory, unload } = setup;
 
     holdCoast(setup);
 
-    const marine = board(Catapult);
+    const bomber = board(Bomber);
 
-    game.interactions.register(
-      new Peace(player, rival, new Never(), game.rules)
-    );
+    overseasStateFor(memory).passengers.delete(bomber);
 
-    expect(assaultFor(dependencies, memory, marine)).null;
+    expect(
+      bomber.actions(city.tile()).some((action) => action instanceof Attack)
+    ).true;
+    expect(assaultFor(dependencies, memory, bomber)).null;
     expect(unload()).false;
+    expect(bomber.moves().value()).equal(bomber.movement().value());
   });
 
   it('takes an empty city from the ship, with any unit that can, and its voyage is over', async (): Promise<void> => {
@@ -313,7 +366,7 @@ describe('attacking from a ship (civ-clone/web-renderer#2109)', (): void => {
   });
 
   it('sails for the water beside its target where it can attack it, and otherwise makes for no coast held all along', async (): Promise<void> => {
-    const sail = async (amphibious: boolean) => {
+    const sail = async (amphibious: boolean, moves: number = 1) => {
       const setup = await setUp({ amphibious }),
         { board, city, dependencies, guard, memory, player, ship, world } =
           setup;
@@ -327,6 +380,7 @@ describe('attacking from a ship (civ-clone/web-renderer#2109)', (): void => {
       );
       ship.moves().set(1);
       ship.setActive(true);
+      marine.moves().set(moves);
 
       return {
         sailed: await ferry(
@@ -344,6 +398,12 @@ describe('attacking from a ship (civ-clone/web-renderer#2109)', (): void => {
     expect(await sail(true)).deep.equal({
       sailed: true,
       beside: true,
+      bound: true,
+    });
+    // With no moves left it can't be asked: the ship waits for next turn, and the unit stays bound for the city.
+    expect(await sail(true, 0)).deep.equal({
+      sailed: true,
+      beside: false,
       bound: true,
     });
     // As before: nowhere to land, so the unit gives up its plan.
