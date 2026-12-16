@@ -128,4 +128,16 @@ export const oddsWanted = (
     ? DEFEND_CITY_ODDS
     : ATTACK_ODDS;
 
+// The odds of `unit`'s attack on `tile`, or `null` where they're worse than its player wants (`oddsWanted`).
+export const oddsWorthTaking = (
+  dependencies: Dependencies,
+  player: Player,
+  unit: Unit,
+  tile: Tile
+): number | null => {
+  const odds = attackOdds(dependencies, unit, tile);
+
+  return odds < oddsWanted(dependencies, player, tile) ? null : odds;
+};
+
 export default attackOdds;

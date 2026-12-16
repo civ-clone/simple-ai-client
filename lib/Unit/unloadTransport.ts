@@ -5,7 +5,9 @@
 //  - Only the cargo meant to go ashore here gives up its plan, and it lands only on the squares meant for it
 //    (`landingsAfterUnload`, which `TravelOverseas` asks). The rest wakes with the unload but stays aboard
 //    (civ-clone/web-renderer#1620).
-import { dropPassenger, originOf, overseasStateFor } from './overseas';
+//  - Cargo that would attack the shore or take an empty city from the ship (`lib/Unit/assault`) is woken for it too, and
+//    the ship stays for the turn. It keeps its plan (civ-clone/web-renderer#2109).
+import { dropPassenger } from './overseas';
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
 import Memory from '@civ-clone/base-strategy-ai/lib/Memory';
 import Player from '@civ-clone/core-player/Player';
@@ -14,7 +16,8 @@ import Tile from '@civ-clone/core-world/Tile';
 import { Sleep, Unload } from '@civ-clone/library-unit/Actions';
 import Unit from '@civ-clone/core-unit/Unit';
 import { canEnter } from '@civ-clone/core-unit/Rules/CanEnter';
-import { continentOf } from '../City/explorers';
+import { assaultFor, hasAssaulted } from './assault';
+import { shoreFor } from './shore';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
 
 // Whether `player`'s units could land on `tile`: no other player's units or city there, though the player's own city
@@ -55,39 +58,17 @@ export const landingsFor = (
   memory: Memory,
   unit: Unit,
   tile: Tile
-): Tile[] => {
-  const land = tile
-      .getNeighbours()
-      .filter((neighbour: Tile): boolean =>
-        landsOn(dependencies, unit, neighbour, tile)
-      ),
-    passenger = overseasStateFor(memory).passengers.get(unit),
-    origin = originOf(memory, unit);
+): Tile[] =>
+  shoreFor(dependencies, memory, unit, tile, (land: Tile): boolean =>
+    landsOn(dependencies, unit, land, tile)
+  );
 
-  if (passenger) {
-    const destination = continentOf(
-      dependencies.turn.value(),
-      passenger.target
-    );
-
-    return land.filter((neighbour: Tile): boolean =>
-      destination.has(neighbour)
-    );
-  }
-
-  if (origin) {
-    return land.filter((neighbour: Tile): boolean => !origin.has(neighbour));
-  }
-
-  return land.some((neighbour: Tile): boolean =>
-    (memory.lastUnitMoves.get(unit) || []).includes(neighbour)
-  )
-    ? []
-    : land;
-};
-
-// The squares each unit unloaded this turn is to go ashore on, none for one that stays aboard.
-const ashore = new WeakMap<Unit, { turn: number; landings: Tile[] }>();
+// The squares each unit unloaded this turn is to go ashore on, none for one that stays aboard, and whether it was woken to
+//  attack from the ship.
+const ashore = new WeakMap<
+  Unit,
+  { turn: number; landings: Tile[]; assaults: boolean }
+>();
 
 // Where `unit`, unloaded this turn, is to go ashore: none if it's to stay aboard, and `null` if it wasn't unloaded
 //  here this turn.
@@ -126,11 +107,13 @@ export const unloadTransport = (
   const cargo = (unit as unknown as { cargo(): Unit[] }).cargo();
 
   if (unloaded.get(unit) === turn) {
-    // Cargo meant to stay aboard (`landingsAfterUnload`) doesn't keep the ship: it sails on with it.
+    // Cargo meant to stay aboard (`landingsAfterUnload`) doesn't keep the ship: it sails on with it. One woken to attack
+    //  does, so that it can carry on from here next turn.
     if (
       cargo.every(
         (passenger: Unit): boolean =>
-          landingsAfterUnload(dependencies, passenger)?.length === 0
+          landingsAfterUnload(dependencies, passenger)?.length === 0 &&
+          !ashore.get(passenger)?.assaults
       )
     ) {
       return false;
@@ -141,14 +124,34 @@ export const unloadTransport = (
     return true;
   }
 
-  const landings = new Map(
-    cargo.map((passenger: Unit): [Unit, Tile[]] => [
-      passenger,
-      landingsFor(dependencies, memory, passenger, tile),
-    ])
-  );
+  const assaulting = new Set(
+      cargo.filter(
+        (passenger: Unit): boolean =>
+          assaultFor(dependencies, memory, passenger) !== null
+      )
+    ),
+    landings = new Map(
+      cargo.map((passenger: Unit): [Unit, Tile[]] => [
+        passenger,
+        landingsFor(dependencies, memory, passenger, tile),
+      ])
+    );
 
-  if (![...landings.values()].some((tiles): boolean => tiles.length > 0)) {
+  if (
+    assaulting.size === 0 &&
+    ![...landings.values()].some((tiles): boolean => tiles.length > 0)
+  ) {
+    // Cargo still awake from its last attack may have made this turn's before its ship was asked: the ship stays for it.
+    if (
+      cargo.some((passenger: Unit): boolean =>
+        hasAssaulted(dependencies, passenger)
+      )
+    ) {
+      noOrders(dependencies, unit as Unit);
+
+      return true;
+    }
+
     return false;
   }
 
@@ -158,7 +161,14 @@ export const unloadTransport = (
   // `Unload` wakes all the cargo. Those going ashore here are passengers no longer, and carry on with their own work
   //  from here. The rest keep their plans and stay aboard for the ship's next landing.
   landings.forEach((tiles: Tile[], passenger: Unit): void => {
-    ashore.set(passenger, { turn, landings: tiles });
+    const assaults = assaulting.has(passenger);
+
+    ashore.set(passenger, { turn, landings: tiles, assaults });
+
+    // Awake for its attack, with its plan kept until it's ashore.
+    if (assaults) {
+      return;
+    }
 
     // The island it set out from is kept until it's ashore (`TravelOverseas`): one that can't step off this turn isn't
     //  to land back there the next.

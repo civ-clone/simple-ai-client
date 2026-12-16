@@ -26,7 +26,7 @@ import Unit from '@civ-clone/core-unit/Unit';
 import { alliedCityAt, hasTreaty } from '../Player/treaties';
 import lookupActions from '@civ-clone/base-strategy-ai/lib/actionLookup';
 import strength from '@civ-clone/core-unit/strength';
-import attackOdds, { fightsInRounds, oddsWanted } from './attackOdds';
+import { fightsInRounds, oddsWorthTaking } from './attackOdds';
 import worthSabotaging from './sabotage';
 
 // What a step onto an ally's city is worth to a damaged unit: it's repaired there a little and its turn ends
@@ -195,9 +195,9 @@ export const scoreUnitMove = (
   //  attacks only at the odds it wants (`oddsWanted`), and the better they are the more the attack is worth. Otherwise
   //  (a single roll, as in Civ1) the strengths are compared.
   if (attack && fightsInRounds(dependencies.ruleRegistry)) {
-    const odds = attackOdds(dependencies, unit, tile);
+    const odds = oddsWorthTaking(dependencies, player, unit, tile);
 
-    if (odds < oddsWanted(dependencies, player, tile)) {
+    if (odds === null) {
       return -10;
     }
 

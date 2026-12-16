@@ -10,6 +10,7 @@ const AIStrategy_1 = require("@civ-clone/base-strategy-ai/Strategies/lib/AIStrat
 const isUnitAction_1 = require("@civ-clone/base-strategy-ai/Strategies/lib/isUnitAction");
 const Actions_1 = require("@civ-clone/library-unit/Actions");
 const Types_1 = require("@civ-clone/library-unit/Types");
+const assault_1 = require("../../lib/Unit/assault");
 const unloadTransport_1 = require("../../lib/Unit/unloadTransport");
 const moveUnit_1 = require("../../lib/Unit/moveUnit");
 const orders_1 = require("@civ-clone/base-strategy-ai/lib/Unit/orders");
@@ -28,6 +29,25 @@ class TravelOverseas extends AIStrategy_1.default {
         //  Any other land unit goes ashore if it can, and otherwise waits: next to a coast held by an enemy, it may have
         //  nowhere to step.
         if (isAtSea(unit)) {
+            // Attacking from the ship, or taking an empty city from it, comes before landing: a unit that would is woken for it
+            //  (`unloadTransport`), and one that stays awake beside the shore carries on each turn
+            //  (civ-clone/web-renderer#2109).
+            const attack = (0, assault_1.assaultFor)(this.dependencies(), memory, unit);
+            if (attack !== null) {
+                (0, assault_1.assault)(this.dependencies(), unit, attack);
+                if (unit.destroyed()) {
+                    return true;
+                }
+                // In the city it took: its voyage is over.
+                if (!isAtSea(unit)) {
+                    (0, overseas_1.dropPassenger)(memory, unit);
+                    (0, overseas_1.overseasStateFor)(memory).origins.delete(unit);
+                }
+                if (unit.active() && unit.moves().value() > 0) {
+                    (0, orders_1.noOrders)(this.dependencies(), unit);
+                }
+                return true;
+            }
             const landings = (0, unloadTransport_1.landingsAfterUnload)(this.dependencies(), unit), 
             // One step ashore, by `Disembark` itself: `moveUnit` here could keep picking a move that leaves its moves as
             //  they were, for ever, within the one action.
@@ -41,8 +61,9 @@ class TravelOverseas extends AIStrategy_1.default {
                     .find((action) => action instanceof Actions_1.Disembark);
             if (disembark) {
                 unit.action(disembark);
-                // Ashore: where it set out from no longer matters.
+                // Ashore: where it set out from and was going no longer matter.
                 if (!isAtSea(unit)) {
+                    (0, overseas_1.dropPassenger)(memory, unit);
                     (0, overseas_1.overseasStateFor)(memory).origins.delete(unit);
                 }
             }

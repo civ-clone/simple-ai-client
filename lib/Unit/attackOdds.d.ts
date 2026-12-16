@@ -23,4 +23,10 @@ export declare const oddsWanted: (
   player: Player,
   tile: Tile
 ) => number;
+export declare const oddsWorthTaking: (
+  dependencies: Dependencies,
+  player: Player,
+  unit: Unit,
+  tile: Tile
+) => number | null;
 export default attackOdds;
