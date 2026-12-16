@@ -414,6 +414,43 @@ describe('attacking from a ship (civ-clone/web-renderer#2109)', (): void => {
     });
   });
 
+  it('has its ship wait for it one turn at most, when its odds have fallen and it is asked before the ship each turn', async (): Promise<void> => {
+    const setup = await setUp(),
+      { board, dependencies, game, guard, memory, player, ship, turn, unload } =
+        setup;
+
+    [0, 1, 2, 3, 4].forEach((y: number): Unit => guard(6, y));
+
+    const marine = board(Catapult),
+      waited: boolean[] = [];
+
+    marine.setDamage(9);
+
+    for (let turns = 0; turns < 4; turns++) {
+      game.turn.increment();
+      marine.setActive(true);
+      marine.moves().set(1);
+
+      await turn(marine);
+
+      expect(marine.moves().value()).equal(0);
+      expect(unload()).false;
+
+      waited.push(
+        await ferry(
+          dependencies,
+          player,
+          memory,
+          civ1Knowledge,
+          ship as unknown as Unit
+        )
+      );
+    }
+
+    expect(waited).deep.equal([true, false, false, false]);
+    expect(overseasStateFor(memory).passengers.has(marine)).false;
+  });
+
   it('attacks nothing from a ship where a battle is a single roll (Civ1)', async (): Promise<void> => {
     const setup = await setUp({ rounds: false }),
       { board, dependencies, memory, unload } = setup;

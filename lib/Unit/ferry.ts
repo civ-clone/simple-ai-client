@@ -82,6 +82,9 @@ const landingFor = (
   );
 };
 
+// The turn each ship last waited for its passengers to have their moves back (`ferryTurn`).
+const held = new WeakMap<Unit, number>();
+
 // The water beside `target` that `ship` can reach from which one of `cargo` would attack it, or take it if it's an empty
 //  city (`lib/Unit/assault`), nearest the ship, if any. The original sends its troop ships to the enemy city itself, and
 //  wakes everyone aboard beside it (OpenCiv2 `ai_orders_ship_goal_war`, `ai_orders_transport_unload`).
@@ -281,15 +284,18 @@ const ferryTurn = async (
 
     // Nowhere to land them, and those who might attack `target` from the ship can't be asked until they have their moves
     //  back: they've just boarded, gone back to sleep (`unloadTransport`) or attacked. The ship waits for next turn rather
-    //  than have them give up their plans for good.
+    //  than have them give up their plans for good, but never two turns running: one that's awake and asked before its
+    //  ship has no moves left whenever the ship is asked.
     if (
       !landing &&
+      held.get(ship) !== turn - 1 &&
       bound.some(
         (unit: Unit): boolean =>
           isHeld(dependencies, unit, target) &&
           (unit.moves().value() === 0 || hasAssaulted(dependencies, unit))
       )
     ) {
+      held.set(ship, turn);
       noOrders(dependencies, ship);
 
       return true;
