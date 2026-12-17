@@ -22,13 +22,12 @@ import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import { continentOf } from '../City/explorers';
+import { routableTiles } from './goesRound';
 import { freeLanding, landsOn } from './unloadTransport';
 import { hasAssaulted, isHeld, wouldAssault } from './assault';
 import moveUnit from './moveUnit';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
-import reachableTiles, {
-  mayEnter,
-} from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
+import { mayEnter } from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
 
 interface Ferry {
   cargo(): Unit[];
@@ -38,7 +37,7 @@ interface Ferry {
 // The turn a transport took its first passenger aboard, so it doesn't wait for more for ever.
 const loading = new WeakMap<Unit, number>();
 
-// The water tile `ship` can reach that's beside `landmass`, nearest `target`, if any: beside a tile its passengers can
+// The water tile `ship`'s routes can reach (`routableTiles`) that's beside `landmass`, nearest `target`, if any: beside a tile its passengers can
 //  step on to, with no other player's city or units on it (civ-clone/web-renderer#374), when `free` says so. That's
 //  `unloadTransport`'s own `freeLanding`, so the player's own city counts, and the ship doesn't make for a coast where
 //  its cargo won't be unloaded (civ-clone/web-renderer#1620).
@@ -50,7 +49,7 @@ const landingFor = (
   free: boolean = true,
   cargo: Unit[] = []
 ): Tile | null => {
-  const reachable = reachableTiles(ship),
+  const reachable = routableTiles(ship, dependencies.ruleRegistry),
     // With cargo, a square one of them could step on to from the water (`landsOn`), so that it's unloaded there.
     isFree = (tile: Tile, from: Tile): boolean =>
       !free ||
@@ -109,7 +108,7 @@ const assaultBerth = (
     return null;
   }
 
-  const reachable = reachableTiles(ship);
+  const reachable = routableTiles(ship, dependencies.ruleRegistry);
 
   return (
     berths
