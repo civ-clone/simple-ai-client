@@ -25,6 +25,7 @@ import Unit from '@civ-clone/core-unit/Unit';
 import moveUnit from './moveUnit';
 import { Passenger, planEscort, planGarrison, travel } from './overseas';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
+import { routableTiles } from './goesRound';
 import reachableTiles, {
   mayEnter,
 } from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
@@ -108,7 +109,7 @@ const pathInto = (
     );
   }
 
-  const reachable = reachableTiles(unit),
+  const reachable = routableTiles(unit, dependencies.ruleRegistry),
     [beside] = city
       .tile()
       .getNeighbours()

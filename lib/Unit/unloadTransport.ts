@@ -16,6 +16,7 @@ import Tile from '@civ-clone/core-world/Tile';
 import { Sleep, Unload } from '@civ-clone/library-unit/Actions';
 import Unit from '@civ-clone/core-unit/Unit';
 import { canEnter } from '@civ-clone/core-unit/Rules/CanEnter';
+import { goesRound } from './goesRound';
 import { assaultFor, hasAssaulted } from './assault';
 import { shoreFor } from './shore';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
@@ -40,7 +41,8 @@ export const freeLanding = (
 };
 
 // Whether `unit`, aboard a transport on `from`, could step ashore on `land`: a free landing (`freeLanding`) the rules
-//  let it enter from there (`CanEnter`). `ferry` aims only for water beside such a square, so a ship doesn't wait for
+//  let it enter from there (`CanEnter`), and its routes don't go round (`goesRound`), as they do a treaty partner's
+//  borders. `ferry` aims only for water beside such a square, so a ship doesn't wait for
 //  ever beside a shore its cargo can't step on to (civ-clone/web-renderer#1620).
 export const landsOn = (
   dependencies: Dependencies,
@@ -50,7 +52,8 @@ export const landsOn = (
 ): boolean =>
   land.isLand() &&
   freeLanding(dependencies, unit.player(), land) &&
-  canEnter(unit, land, from, dependencies.ruleRegistry);
+  canEnter(unit, land, from, dependencies.ruleRegistry) &&
+  !goesRound(unit, land, from, dependencies.ruleRegistry);
 
 // The squares beside `tile` where `unit`, aboard a transport there, should go ashore: none where it shouldn't.
 export const landingsFor = (

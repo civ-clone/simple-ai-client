@@ -10,6 +10,9 @@ import Effect from '@civ-clone/core-rule/Effect';
 import Tile from '@civ-clone/core-world/Tile';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import CanEnter from '@civ-clone/core-unit/Rules/CanEnter';
+import reachableTiles from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
+import { routableTiles } from '../lib/Unit/goesRound';
+import Impassable from '@civ-clone/core-world-path/Rules/Impassable';
 import MilitaryStrength from '@civ-clone/core-power/Rules/MilitaryStrength';
 import Never from '@civ-clone/core-diplomacy/Expiries/Never';
 import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
@@ -50,6 +53,7 @@ import simpleRLELoader from '@civ-clone/simple-world-generator/tests/lib/simpleR
 import unitRules from '@civ-clone/civ1-unit/registerRules';
 import unloadTransport, {
   freeLanding,
+  landsOn,
   landingsAfterUnload,
 } from '../lib/Unit/unloadTransport';
 import { ActiveUnit } from '@civ-clone/civ1-unit/PlayerActions';
@@ -387,6 +391,83 @@ describe('overseas (civ-clone/web-renderer#211, #374)', (): void => {
       expect(ship.tile() === world.get(4, 2)).true;
       expect(overseasStateFor(memory).passengers.has(explorer)).false;
       expect(game.transports.hasUnit(explorer)).true;
+    });
+
+    it("doesn't unload beside, nor make for, a shore its cargo's routes go round, such as a treaty partner's borders", async (): Promise<void> => {
+      const {
+          board,
+          dependencies,
+          memory,
+          player,
+          ship,
+          unloaded,
+          warrior,
+          world,
+        } = await unloadHere(5),
+        explorer = warrior();
+
+      planPassenger(dependencies, player, memory, explorer, 'explorer', [
+        world.get(7, 2),
+      ]);
+      board(explorer);
+      expect(landsOn(dependencies, explorer, world.get(6, 2), world.get(5, 2)))
+        .true;
+      // The target's island, which a partner holds.
+      dependencies.ruleRegistry.register(
+        new Impassable(
+          new Criterion(
+            (unit: Unit, to: Tile): boolean => to.x() >= 6 && to.x() <= 8
+          ),
+          new Effect((): boolean => true)
+        )
+      );
+      ship.setActive(true);
+
+      expect(landsOn(dependencies, explorer, world.get(6, 2), world.get(5, 2)))
+        .false;
+      expect(unloaded()).false;
+      // With nowhere to land, it gives up its plan rather than ride for ever.
+      expect(await ferry(dependencies, player, memory, civ1Knowledge, ship))
+        .false;
+      expect(overseasStateFor(memory).passengers.has(explorer)).false;
+    });
+
+    it("doesn't make for a shore past water its routes go round, such as a treaty partner's strait", async (): Promise<void> => {
+      const { board, dependencies, memory, player, ship, warrior, world } =
+          await unloadHere(4),
+        explorer = warrior();
+
+      planPassenger(dependencies, player, memory, explorer, 'explorer', [
+        world.get(7, 2),
+      ]);
+      board(explorer);
+
+      // The sea beside the target's island: reached by sea, but by no route once a partner holds it.
+      expect(routableTiles(ship, dependencies.ruleRegistry)).to.eql(
+        reachableTiles(ship)
+      );
+      dependencies.ruleRegistry.register(
+        new Impassable(
+          new Criterion(
+            (unit: Unit, to: Tile): boolean =>
+              to.isWater() && (to.x() === 5 || to.x() === 9)
+          ),
+          new Effect((): boolean => true)
+        )
+      );
+
+      expect(
+        routableTiles(ship, dependencies.ruleRegistry)!.has(world.get(5, 2))
+      ).false;
+      expect(reachableTiles(ship)!.has(world.get(5, 2))).true;
+
+      ship.moves().set(3);
+      ship.setActive(true);
+
+      // It gives the plan up rather than wait for a way there.
+      expect(await ferry(dependencies, player, memory, civ1Knowledge, ship))
+        .false;
+      expect(overseasStateFor(memory).passengers.has(explorer)).false;
     });
 
     it('lets passengers that can land nowhere near their target go ashore back home, rather than ride for ever', async (): Promise<void> => {
