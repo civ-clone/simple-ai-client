@@ -17,6 +17,15 @@ import Effect from '@civ-clone/core-rule/Effect';
 import MayNegotiate from '@civ-clone/library-diplomacy/Rules/Player/MayNegotiate';
 import Meets from '@civ-clone/library-diplomacy/Rules/Unit/Meets';
 import Unit from '@civ-clone/core-unit/Unit';
+import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
+import Deal from '@civ-clone/core-deal/Deal';
+import ProposeDeal from '@civ-clone/core-diplomacy/Negotiation/ProposeDeal';
+import Resolution from '@civ-clone/core-diplomacy/Proposal/Resolution';
+import Step from '@civ-clone/core-diplomacy/Rules/Negotiation/Step';
+import Term from '@civ-clone/core-deal/Term';
+import TermCarriedOut from '@civ-clone/core-deal/Rules/TermCarriedOut';
+import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
+import TermValid from '@civ-clone/core-deal/Rules/TermValid';
 import { expect } from 'chai';
 
 // By identity: a failed deep comparison of two players would print the whole game.
@@ -113,6 +122,81 @@ describe('handleNegotiation (civ-clone/web-renderer#877)', (): void => {
     expect(negotiation.terminated()).true;
     // Initiate, then the one answer: nothing was ended for them.
     expect(negotiation.interactions().length).equal(2);
+  });
+});
+
+describe('handleNegotiation with a deal (civ-clone/web-renderer#2133)', (): void => {
+  // A meeting in which the player that opens it puts a deal, of one term the game may or may not be able to give, and
+  //  the other agrees to it.
+  const meet = async (possible: boolean) => {
+    const ruleRegistry = new RuleRegistry(),
+      player = new Player(ruleRegistry),
+      other = new Player(ruleRegistry),
+      given: Term[] = [];
+
+    ruleRegistry.register(
+      new TermInRules(new Effect((): boolean => true)),
+      new TermValid(new Effect((): boolean => possible)),
+      new TermCarriedOut(
+        new Effect((term: Term): void => {
+          given.push(term);
+        })
+      ),
+      new Step(
+        new Effect((negotiation: Negotiation): IAction => {
+          const last = negotiation.lastInteraction();
+
+          return last instanceof ProposeDeal
+            ? new Accept(other, last, ruleRegistry)
+            : last instanceof Resolution
+            ? new Terminate(player, negotiation, ruleRegistry)
+            : new ProposeDeal(
+                new Deal(player, other, new Term(player, other)),
+                player,
+                negotiation,
+                {},
+                ruleRegistry
+              );
+        })
+      )
+    );
+
+    const negotiation = await handleNegotiation(
+      {
+        ruleRegistry,
+        clientRegistry: {
+          getByPlayer: () => ({
+            chooseFromList: async (
+              meta: ChoiceMeta<'negotiation.next-step'>
+            ): Promise<IAction> => meta.choices()[0].value(),
+          }),
+        },
+        interactionRegistry: { register: (): void => {} },
+      } as unknown as Dependencies,
+      player,
+      other
+    );
+
+    return {
+      given: given.length,
+      said: negotiation
+        .interactions()
+        .map((interaction) => interaction.constructor.name),
+    };
+  };
+
+  it('gives what was agreed, once', async (): Promise<void> => {
+    expect(await meet(true)).eql({
+      given: 1,
+      said: ['Initiate', 'ProposeDeal', 'Accept', 'Terminate'],
+    });
+  });
+
+  it('records one that can’t be given as lapsed, not as accepted', async (): Promise<void> => {
+    expect(await meet(false)).eql({
+      given: 0,
+      said: ['Initiate', 'ProposeDeal', 'Lapsed', 'Terminate'],
+    });
   });
 });
 

@@ -10,6 +10,7 @@ import Player from '@civ-clone/core-player/Player';
 import Resolution from '@civ-clone/core-diplomacy/Proposal/Resolution';
 import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import Unit from '@civ-clone/core-unit/Unit';
+import answer from '@civ-clone/core-diplomacy/Negotiation/answer';
 import mayNegotiate from '@civ-clone/library-diplomacy/lib/mayNegotiate';
 import playersMet, {
   playersAdded,
@@ -110,10 +111,11 @@ export const handleNegotiation = async (
               return;
             }
 
-            negotiation.proceed(interaction);
-
+            // An answer is settled before it's recorded, so a deal that can't be carried out isn't recorded as accepted.
             if (interaction instanceof Resolution) {
-              await interaction.proposal().resolve(interaction);
+              await answer(interaction, dependencies.ruleRegistry);
+            } else {
+              negotiation.proceed(interaction);
             }
 
             // Sleep for a bit to ensure any other async actions have taken place
