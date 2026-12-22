@@ -34,7 +34,7 @@ import {
 } from '@civ-clone/base-diplomacy/lib/treatyLevel';
 import { hasRole, roleOf } from '@civ-clone/base-unit-role/roleOf';
 import { hasTrait, isA } from '@civ-clone/core-unit/traits';
-import Aggressive from '@civ-clone/base-leader-trait-aggression/Aggression/Aggressive';
+import { AggressionScale } from '@civ-clone/core-civilization/LeaderScale';
 import AttackEndsTurn from '@civ-clone/base-unit-trait-attack-ends-turn/AttackEndsTurn';
 import City from '@civ-clone/core-city/City';
 import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
@@ -50,7 +50,6 @@ import SingleUse from '@civ-clone/base-unit-trait-single-use/SingleUse';
 import Terraforms from '@civ-clone/base-unit-trait-terraforms/Terraforms';
 import NonCombatant from '@civ-clone/base-unit-trait-non-combatant/NonCombatant';
 import Tile from '@civ-clone/core-world/Tile';
-import Trait from '@civ-clone/core-civilization/Trait';
 import Unit from '@civ-clone/core-unit/Unit';
 import { continentOf } from '../City/explorers';
 import { liveCities } from '../City/liveCities';
@@ -59,7 +58,7 @@ import { fuelFor } from './fuel';
 import { isEnemy } from '../Player/rivals';
 import hasVendetta from '@civ-clone/library-diplomacy/lib/holds';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
-import leaderTraits from '@civ-clone/base-leader-personality/lib/leaderTraits';
+import { roundedPlayerPlace } from '@civ-clone/base-leader-personality/lib/playerPlace';
 import { powerOfPlayer } from '../Player/rivals';
 import { refuels } from '@civ-clone/base-unit-fuel/lib/fuelRules';
 
@@ -136,14 +135,12 @@ export const AIR_NEEDS: { [kind in AirKind | 'paratrooper']: number } = {
   paratrooper: 1,
 };
 
-// Whether `player`'s leader's attack trait is aggressive (base-leader-trait-aggression's `Aggressive`).
+// Whether `player`'s leader's attack trait is aggressive: on that side of the scale's middle (`AggressionScale`).
 export const isAggressive = (
   dependencies: Dependencies,
   player: Player
 ): boolean =>
-  leaderTraits(dependencies.traitRegistry, player).some(
-    (trait: Trait): boolean => trait instanceof Aggressive
-  );
+  roundedPlayerPlace(dependencies.traitRegistry, player, AggressionScale) > 0;
 
 const atWar = (
   dependencies: Dependencies,
