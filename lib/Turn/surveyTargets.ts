@@ -11,6 +11,7 @@ import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import City from '@civ-clone/core-city/City';
+import canGainCity from '@civ-clone/core-city/lib/canGainCity';
 import { isAlly } from '../Player/treaties';
 import { isEnemy } from '../Player/rivals';
 import { knowsUnseen } from '../Player/knownCities';
@@ -81,6 +82,16 @@ export const surveyTargets = (
 
   dropFrom(targets.citiesToLiberate, alliedCity);
   dropFrom(targets.enemyCitiesToAttack, alliedCity);
+  // Nor one it couldn't keep, as a player held to a number of cities couldn't (core-city's `CanGainCity`).
+  dropFrom(targets.enemyCitiesToAttack, (tile: Tile): boolean => {
+    const city = dependencies.cityRegistry.getByTile(tile);
+
+    return (
+      city !== null &&
+      city.player() !== player &&
+      !canGainCity(city, player, dependencies.ruleRegistry)
+    );
+  });
   dropFrom(targets.enemyUnitsToAttack, (tile: Tile): boolean => {
     const others = dependencies.unitRegistry
       .getByTile(tile)

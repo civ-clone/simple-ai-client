@@ -6,6 +6,8 @@ import {
   Warlord,
 } from '@civ-clone/civ1-difficulty/Difficulties';
 import AIClient from '@civ-clone/core-ai-client/AIClient';
+import CanGainCity from '@civ-clone/core-city/Rules/CanGainCity';
+import Effect from '@civ-clone/core-rule/Effect';
 import City from '@civ-clone/core-city/City';
 import Client from '@civ-clone/core-client/Client';
 import { Despotism } from '@civ-clone/civ1-government/Governments';
@@ -236,5 +238,20 @@ describe("another computer player's unseen cities (civ-clone/web-renderer#1687)"
 
     expect(knowsUnseen(dependencies, player, computers)).true;
     expect(knowsUnseen(dependencies, seen.player(), computers)).false;
+  });
+
+  it("aren't set out for by a player who couldn't have them, though it knows of them", async (): Promise<void> => {
+    const { computers, dependencies, game, player } = await setup(Chieftain, 1),
+      memory = createMemory();
+
+    game.rules.register(
+      new CanGainCity(
+        new Effect((city: City, other: Player): boolean => other !== player)
+      )
+    );
+    surveyTargets(dependencies, player, memory, civ1Knowledge);
+
+    expect(knowsUnseen(dependencies, player, computers)).true;
+    expect(at(memory.targets.enemyCitiesToAttack)).eql([]);
   });
 });
