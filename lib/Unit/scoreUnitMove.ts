@@ -24,6 +24,7 @@ import {
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import { alliedCityAt, hasTreaty } from '../Player/treaties';
+import goesRound from './goesRound';
 import lookupActions from '@civ-clone/base-strategy-ai/lib/actionLookup';
 import strength from '@civ-clone/core-unit/strength';
 import { fightsInRounds, oddsWorthTaking } from './attackOdds';
@@ -86,6 +87,16 @@ export const scoreUnitMove = (
   // A computer player keeps its treaties (`breaksTreaty`), and doesn't walk onto a treaty partner's land
   //  (civ-clone/web-renderer#287) or try what a Senate would overrule.
   if (sneakAttack || sneakMove || abortMove || overruled) {
+    return -10;
+  }
+
+  // Nor a plain step its routes would go round (`goesRound`): onto a tile it may walk onto, that a rule has it keep off,
+  //  such as a city state's land, where soldiers cost it that city state's good will. A battle, a repair in an ally's
+  //  city or a Caravan's business there isn't one.
+  if (
+    (lookup.move || disembark) &&
+    goesRound(unit, tile, unit.tile(), dependencies.ruleRegistry)
+  ) {
     return -10;
   }
 

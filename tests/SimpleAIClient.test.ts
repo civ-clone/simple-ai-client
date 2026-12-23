@@ -341,7 +341,9 @@ import worldTileImprovementPillaged from '@civ-clone/civ1-world/Rules/TileImprov
 import worldTileYield from '@civ-clone/civ1-world/Rules/Tile/yield';
 import worldTileYieldModifier from '@civ-clone/civ1-world/Rules/Tile/yield-modifier';
 import Built from '@civ-clone/core-world/Rules/Built';
+import Criterion from '@civ-clone/core-rule/Criterion';
 import Effect from '@civ-clone/core-rule/Effect';
+import Impassable from '@civ-clone/core-world-path/Rules/Impassable';
 import Unit from '@civ-clone/core-unit/Unit';
 import Tile from '@civ-clone/core-world/Tile';
 import {
@@ -2152,6 +2154,40 @@ describe('SimpleAIClient', (): void => {
     playerRegistry.unregister(player);
     unitRegistry.unregister(...unitRegistry.getByPlayer(player));
   });
+  it('should not step onto a tile its routes go round, but for a battle', async (): Promise<void> => {
+    withCivilizations();
+
+    const [client] = await createClients(),
+      world = await simpleWorldLoader('25G', 5, 5),
+      player = client.player(),
+      enemy = new Player(ruleRegistry),
+      ahead = world.get(2, 2),
+      chariot = new Chariot(null, player, world.get(1, 2), ruleRegistry),
+      score = (): number =>
+        (client as SimpleAIClient).scoreUnitMove(chariot, ahead),
+      keepOff = new Impassable(
+        new Criterion((unit: Unit, to: Tile): boolean => to === ahead),
+        new Effect((): boolean => true)
+      );
+
+    playerWorldRegistry.register(new PlayerWorld(enemy, world));
+    playerWorldRegistry.getByPlayer(player).register(...world.entries());
+
+    expect(score()).greaterThan(-1);
+    ruleRegistry.register(keepOff);
+    expect(score()).equal(-10);
+
+    const defender = new Warrior(null, enemy, ahead, ruleRegistry);
+
+    expect(score()).greaterThan(0);
+
+    ruleRegistry.unregister(keepOff);
+    clientRegistry.unregister(client);
+    currentPlayerRegistry.unregister(player, enemy);
+    playerRegistry.unregister(player, enemy);
+    unitRegistry.unregister(defender, chariot);
+  });
+
   it('should prefer attacking a defender it beats by a wider margin', async (): Promise<void> => {
     withCivilizations();
 
