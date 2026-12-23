@@ -90,11 +90,11 @@ export const scoreUnitMove = (
     return -10;
   }
 
-  // Nor a step its routes would go round (`goesRound`), but for a battle: a tile it may walk onto, that a rule has it
-  //  keep off, such as a city state's land, where soldiers cost it that city state's good will.
+  // Nor a plain step its routes would go round (`goesRound`): onto a tile it may walk onto, that a rule has it keep off,
+  //  such as a city state's land, where soldiers cost it that city state's good will. A battle, a repair in an ally's
+  //  city or a Caravan's business there isn't one.
   if (
-    !attack &&
-    !captureCity &&
+    (lookup.move || disembark) &&
     goesRound(unit, tile, unit.tile(), dependencies.ruleRegistry)
   ) {
     return -10;
