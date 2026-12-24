@@ -39,6 +39,10 @@ export declare const isFoundingSettlers: (
   player: Player,
   unit: Unit
 ) => boolean;
+export declare const foundersWanted: (
+  dependencies: Dependencies,
+  player: Player
+) => number;
 export declare const chooseUnit: (
   dependencies: Dependencies,
   city: City,

@@ -40,7 +40,7 @@ import { TargetBoard } from '@civ-clone/base-strategy-ai/lib/Memory';
 import Tile from '@civ-clone/core-world/Tile';
 import civ1Knowledge from './knowledge';
 import reachableLandToExplore, { continentOf } from '../City/explorers';
-import { civ1TerrainPolicy } from './terrain';
+import { civ1TerrainPolicy, settlingKeenness } from './terrain';
 import {
   hasOpenTerrainJob,
   terrainJobs,
@@ -209,6 +209,15 @@ export const isFoundingSettlers = (
       .includes(unit)
   );
 };
+
+// How many Settlers one city may have out to found cities at a time: one, and another for each whole step the leader's
+//  keenness to found cities (`settlingKeenness`) is past 1, so two for a leader keener than most
+//  (civ-clone/web-renderer#2361). The small allowance keeps a keenness that is 1 or 2 but for rounding from adding one.
+export const foundersWanted = (
+  dependencies: Dependencies,
+  player: Player
+): number =>
+  Math.max(1, Math.ceil(settlingKeenness(dependencies, player) - 1e-9));
 
 // Whether Settlers built in `city` would have something to do: a city site on the board they could walk or sail to, or a
 //  terrain job there no unit of the player's has claimed. With neither, they'd join a city (`lib/Unit/idleWorker`),
@@ -652,11 +661,11 @@ export const buildItemInCity = (
 
   // Always Build Cities
   if (
-    !dependencies.unitRegistry
+    dependencies.unitRegistry
       .getByCity(cityBuild.city())
-      .some((unit: Unit): boolean =>
+      .filter((unit: Unit): boolean =>
         isFoundingSettlers(dependencies, player, unit)
-      ) &&
+      ).length < foundersWanted(dependencies, player) &&
     cityGrowth.size() > 1 &&
     // With no city site they could walk to and no terrain job, they'd join a city (civ-clone/web-renderer#243).
     settlersWouldHaveWork(dependencies, player, targets, city)
