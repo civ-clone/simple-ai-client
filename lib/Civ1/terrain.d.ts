@@ -41,3 +41,7 @@ export declare const shouldRoad: (
   tile: Tile
 ) => boolean;
 export declare const civ1TerrainPolicy: TerrainPolicy;
+export declare function settlingKeenness(
+  dependencies: Dependencies,
+  player: Player
+): number;

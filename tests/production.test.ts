@@ -2,7 +2,9 @@ import {
   AbrahamLincoln,
   ElizabethI,
   GenghisKhan,
+  JosephStalin,
   MahatmaGandhi,
+  NapoleonI,
   Shaka,
 } from '@civ-clone/civ1-civilization/Leaders';
 import { Despotism, Monarchy } from '@civ-clone/civ1-government/Governments';
@@ -36,6 +38,7 @@ import buildItemInCity, {
   ProductionPolicy,
   defaultProductionPolicy,
   rankImprovements,
+  foundersWanted,
   isFoundingSettlers,
 } from '../lib/Civ1/buildItemInCity';
 import City from '@civ-clone/core-city/City';
@@ -677,6 +680,73 @@ describe('buildItemInCity', (): void => {
 
       expect(elizabeth.choose()).equal(Settlers);
       expect(shaka.choose()).not.equal(Settlers);
+    });
+
+    // `Expansion` is 1/3 for a Perfectionist, 1 for a leader with no preference and 5/3 for an Expansionist.
+    it('should let one city have two founding Settlers out for a leader keener than most to found cities (civ-clone/web-renderer#2361)', async (): Promise<void> => {
+      const founders = async (
+        leader: typeof Leader | null
+      ): Promise<[number, unknown, unknown]> => {
+        const setup = await setUp({ leader, shields: 2, size: 2 }),
+          { dependencies, game, player, world } = setup,
+          wanted = foundersWanted(dependencies, player);
+
+        new Settlers(setup.city, player, world.get(2, 0), game.rules);
+
+        const withOneOut = setup.choose();
+
+        new Settlers(setup.city, player, world.get(2, 1), game.rules);
+
+        return [wanted, withOneOut, setup.choose()];
+      };
+
+      const [none, shaka, gandhi, elizabeth] = await Promise.all(
+        [null, Shaka, MahatmaGandhi, ElizabethI].map(founders)
+      );
+
+      expect(none[0]).equal(1);
+      expect(shaka[0]).equal(1);
+      expect(gandhi[0]).equal(1);
+      expect(elizabeth[0]).equal(2);
+      // Napoleon's Expansion is 5/3 × 6/5, which is 2 but for rounding, and Stalin's 6/7.
+      expect((await founders(NapoleonI))[0]).equal(2);
+      expect((await founders(JosephStalin))[0]).equal(1);
+
+      // With one of the city's own out, only the Expansionist's city builds another, and not a third.
+      expect(none[1]).not.equal(Settlers);
+      expect(shaka[1]).not.equal(Settlers);
+      expect(gandhi[1]).not.equal(Settlers);
+      expect(elizabeth[1]).equal(Settlers);
+      expect(elizabeth[2]).not.equal(Settlers);
+    });
+
+    it('should want more terrain workers for a leader less keen to found cities, and fewer for a keener one (civ-clone/web-renderer#2361)', async (): Promise<void> => {
+      const workers = async (
+        leader: typeof Leader | null
+      ): Promise<number[]> => {
+        const setup = await setUp({ leader }),
+          { dependencies, player } = setup,
+          wanted = (): number =>
+            civ1TerrainPolicy.workersWanted(dependencies, player);
+
+        const counts = [wanted()];
+
+        setup.addCity(3, 0);
+        counts.push(wanted());
+
+        [1, 2, 3, 4, 6, 7].forEach((y: number): void => {
+          setup.addCity(y < 5 ? 3 : 0, y % 5);
+        });
+        counts.push(wanted());
+
+        return counts;
+      };
+
+      // With one city, two and eight: a worker for every six cities, for every two, and for every ten.
+      expect(await workers(null)).eql([0, 0, 1]);
+      expect(await workers(Shaka)).eql([0, 0, 1]);
+      expect(await workers(MahatmaGandhi)).eql([0, 1, 4]);
+      expect(await workers(ElizabethI)).eql([0, 0, 0]);
     });
   });
 

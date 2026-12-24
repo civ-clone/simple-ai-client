@@ -40,7 +40,7 @@ import { TargetBoard } from '@civ-clone/base-strategy-ai/lib/Memory';
 import Tile from '@civ-clone/core-world/Tile';
 import civ1Knowledge from './knowledge';
 import reachableLandToExplore, { continentOf } from '../City/explorers';
-import { civ1TerrainPolicy } from './terrain';
+import { civ1TerrainPolicy, settlingKeenness } from './terrain';
 import {
   hasOpenTerrainJob,
   terrainJobs,
@@ -95,7 +95,8 @@ const byName = (a: BuildItem, b: BuildItem): number =>
 
 // How many of each kind of unit a player wants, which decides when its cities stop building units and turn to
 //  improvements and Wonders. `ChooseProduction` asks for one per player. The leader's personality scales the Settlers
-//  wanted (`Expansion`) and weighs everything a city could build but explorers (`BuildWeight`) on top of it
+//  wanted (`Expansion`), how many of them one city may have out (`foundersWanted`) and how many work the land
+//  (`workersWanted` in `./terrain`), and weighs everything a city could build but explorers (`BuildWeight`) on top of it
 //  (civ-clone/web-renderer#157, civ-clone/web-renderer#378).
 export interface ProductionPolicy {
   // Attackers wanted for each of the player's cities while there's something to attack.
@@ -187,7 +188,7 @@ const isExploring = (dependencies: Dependencies, unit: Unit): boolean =>
   dependencies.cityRegistry.getByTile(unit.tile()) === null;
 
 // Whether one of the player's units is Settlers it has for founding cities, and so counts towards the policy's
-//  `settlers` (and keeps its home city from building more): all of its Settlers but its terrain workers
+//  `settlers` (and, once its home city has as many out as `foundersWanted`, keeps it from building more): all of its Settlers but its terrain workers
 //  (civ-clone/web-renderer#234), as many as Civ1's terrain policy wants, the first to take their jobs. Settlers on
 //  terrain jobs beyond those still count: they took a job for want of a city site, and leaving them all out had cities
 //  build Settlers for jobs alone, which cost players score and shields by turn 300 in the arena.
@@ -209,6 +210,15 @@ export const isFoundingSettlers = (
       .includes(unit)
   );
 };
+
+// How many Settlers one city may have out to found cities at a time: the leader's keenness to found cities
+//  (`settlingKeenness`) rounded up, and never fewer than one: one up to a keenness of 1, two up to 2, which is as far
+//  as Civ1's leaders go, and so on (civ-clone/web-renderer#2361). The small allowance keeps a keenness that is 1 or 2 but for rounding from adding one.
+export const foundersWanted = (
+  dependencies: Dependencies,
+  player: Player
+): number =>
+  Math.max(1, Math.ceil(settlingKeenness(dependencies, player) - 1e-9));
 
 // Whether Settlers built in `city` would have something to do: a city site on the board they could walk or sail to, or a
 //  terrain job there no unit of the player's has claimed. With neither, they'd join a city (`lib/Unit/idleWorker`),
@@ -652,11 +662,11 @@ export const buildItemInCity = (
 
   // Always Build Cities
   if (
-    !dependencies.unitRegistry
+    dependencies.unitRegistry
       .getByCity(cityBuild.city())
-      .some((unit: Unit): boolean =>
+      .filter((unit: Unit): boolean =>
         isFoundingSettlers(dependencies, player, unit)
-      ) &&
+      ).length < foundersWanted(dependencies, player) &&
     cityGrowth.size() > 1 &&
     // With no city site they could walk to and no terrain job, they'd join a city (civ-clone/web-renderer#243).
     settlersWouldHaveWork(dependencies, player, targets, city)

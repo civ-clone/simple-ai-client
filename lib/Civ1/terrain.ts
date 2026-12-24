@@ -92,6 +92,7 @@ import YieldModifier from '@civ-clone/core-world/Rules/YieldModifier';
 import YieldRule from '@civ-clone/core-world/Rules/Yield';
 import { conversionOf } from '@civ-clone/base-unit-action-transform-terrain/lib/conversion';
 import { playerGovernmentTerm } from '../Government/terms';
+import Expansion from '@civ-clone/base-leader-personality/Rules/Player/Expansion';
 import { product } from '@civ-clone/base-leader-personality/lib/combine';
 
 export const isACityTile = (
@@ -1686,12 +1687,32 @@ export const civ1TerrainPolicy: TerrainPolicy = {
 
     return list;
   },
-  // One for every six cities. These don't count towards the Settlers a player builds for founding cities
+  // One for every six cities, for a leader with no preference. These don't count towards the Settlers a player builds for founding cities
   //  (`isFoundingSettlers` in `buildItemInCity`); any more on terrain jobs do. While they all counted, players founded a
   //  city fewer by turn 300 with one for every six, and three fewer with one for every three. Without them counting, and
   //  with Roads between cities to build, one for every six gave more trade, irrigation, Roads and linked cities than one
   //  for every eight on one set of seeds, and more linked cities on another, with nothing worse; one for every four
   //  founded fewer cities (civ-clone/web-renderer#234).
+  //
+  // The six is multiplied by how keen the leader is to found cities (`settlingKeenness`), so one who'd rather improve
+  //  what they have keeps more workers and one who'd rather spread keeps fewer; the small allowance keeps rounding from
+  //  costing a worker where the cities divide exactly. Over 80 games of 150 turns, with a second
+  //  founder for the keener leaders (`foundersWanted` in `buildItemInCity`), that took the gap between an Expansionist's
+  //  cities and a Perfectionist's from 0.45 to 1.4, with more cities and advances overall and 4% fewer citizens
+  //  (civ-clone/web-renderer#2361).
   workersWanted: (dependencies, player) =>
-    Math.floor(dependencies.cityRegistry.getByPlayer(player).length / 6),
+    Math.floor(
+      dependencies.cityRegistry.getByPlayer(player).length /
+        (6 * settlingKeenness(dependencies, player)) +
+        1e-9
+    ),
 };
+
+// How keen `player`'s leader is to found cities: their `Expansion`, 1 for no preference, and never less than a quarter
+//  so that nothing divided by it runs away. The Settlers a player wants in all still follow `Expansion` itself.
+export function settlingKeenness(
+  dependencies: Dependencies,
+  player: Player
+): number {
+  return Math.max(0.25, product(dependencies.ruleRegistry, Expansion, player));
+}
