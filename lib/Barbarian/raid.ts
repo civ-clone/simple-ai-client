@@ -74,14 +74,14 @@ export const leaves = (dependencies: Dependencies, tile: Tile): boolean =>
   );
 
 // How far `to` is from `from` on one axis, the short way round a wrapping world: negative for west or north. On an
-//  axis that doesn't wrap (`wraps` is `false`) there's only the direct way.
+//  axis that doesn't wrap (`axisWraps` is `false`) there's only the direct way.
 const wrappedDelta = (
   from: number,
   to: number,
   size: number,
-  wraps: boolean = true
+  axisWraps: boolean = true
 ): number => {
-  if (!wraps) {
+  if (!axisWraps) {
     return to - from;
   }
 

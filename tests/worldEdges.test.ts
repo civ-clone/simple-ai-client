@@ -19,7 +19,7 @@ import { expect } from 'chai';
 import { generateWorld } from '@civ-clone/core-world/tests/lib/buildWorld';
 import moveUnit from '../lib/Unit/moveUnit';
 import neighbourOf from '../lib/neighbourOf';
-import unitGame from './lib/unitGame';
+import { unitGameOn } from './lib/unitGame';
 
 // A seeded generator (mulberry32), so that the draws are the same each run.
 const seeded =
@@ -39,12 +39,7 @@ const height = 7,
 
 // Grassland the player knows all of, 12 tiles by 7: with edges all round, or wrapping both ways as worlds always have.
 const grassland = (edges: boolean) =>
-  unitGame(
-    '',
-    height,
-    width,
-    Monarchy,
-    () => true,
+  unitGameOn(
     (game: Game): Promise<World> =>
       new World(
         new FillGenerator(
@@ -54,7 +49,8 @@ const grassland = (edges: boolean) =>
           edges ? { wrapX: false, wrapY: false } : {}
         ),
         game.rules
-      ).build()
+      ).build(),
+    Monarchy
   );
 
 // Where a Warrior that last stepped from `from` to `to` goes next, for each of `draws` seeded tries, as `x,y`.
@@ -272,6 +268,29 @@ describe("a raider's step towards its target on a world with edges", (): void =>
     expect(at(step(from, map.get(18, 18), from.getNeighbours())!.to)).to.equal(
       '1,1'
     );
+  });
+
+  it('should head the direct way on the axis with edges and the short way round the other', async (): Promise<void> => {
+    // 16 east and 16 south the direct way; 4 west and 4 north over the seams.
+    const stepOn = async (options: {
+      [key: string]: boolean;
+    }): Promise<string> => {
+      const map = await generateWorld(
+          new FillGenerator(20, 20, Terrain, options),
+          new RuleRegistry()
+        ),
+        from = map.get(2, 2);
+
+      expect(map.wrapsX()).to.equal(options.wrapX !== false);
+      expect(map.wrapsY()).to.equal(options.wrapY !== false);
+
+      return at(step(from, map.get(18, 18), from.getNeighbours())!.to);
+    };
+
+    // East and west edges only: east the direct way, north over the seam.
+    expect(await stepOn({ wrapX: false })).to.equal('3,1');
+    // North and south edges only: west over the seam, south the direct way.
+    expect(await stepOn({ wrapY: false })).to.equal('1,3');
   });
 
   it('should still head the short way round a world that wraps, and east or south when both ways are as long', async (): Promise<void> => {
