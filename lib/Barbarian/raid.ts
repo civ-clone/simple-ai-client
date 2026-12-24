@@ -26,6 +26,7 @@ import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import TileImprovement from '@civ-clone/core-tile-improvement/TileImprovement';
 import Unit from '@civ-clone/core-unit/Unit';
+import World from '@civ-clone/core-world/World';
 import cityGold from '@civ-clone/base-barbarians/lib/cityGold';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
 import leadsGroup from '@civ-clone/base-barbarians/lib/leadsGroup';
@@ -72,12 +73,27 @@ export const leaves = (dependencies: Dependencies, tile: Tile): boolean =>
     nearPole(tile, POLAR_ROWS, MAP_ROWS)
   );
 
-// How far `to` is from `from` on one axis, the short way round a wrapping world: negative for west or north.
-const wrappedDelta = (from: number, to: number, size: number): number => {
+// How far `to` is from `from` on one axis, the short way round a wrapping world: negative for west or north. On an
+//  axis that doesn't wrap (`wraps` is `false`) there's only the direct way.
+const wrappedDelta = (
+  from: number,
+  to: number,
+  size: number,
+  wraps: boolean = true
+): number => {
+  if (!wraps) {
+    return to - from;
+  }
+
   const delta = (((to - from) % size) + size) % size;
 
   return delta > size / 2 ? delta - size : delta;
 };
+
+// Whether `world` wraps on an axis. A world from a copy of core-world that predates edges can't say, and wraps both
+//  ways.
+const wraps = (world: World, axis: 'wrapsX' | 'wrapsY'): boolean =>
+  typeof world[axis] !== 'function' || world[axis]();
 
 // The way from `from` to `to` along the grid's two square axes, as signs: on the square grid storage x and y the short
 //  way round, as v474.05 scores a step; on a staggered isometric grid its logical axes, whose king's moves are the
@@ -88,8 +104,12 @@ const heading = (from: Tile, to: Tile): number[] | null => {
 
   if (topology.id() === 'square') {
     return [
-      Math.sign(wrappedDelta(from.x(), to.x(), world.width())),
-      Math.sign(wrappedDelta(from.y(), to.y(), world.height())),
+      Math.sign(
+        wrappedDelta(from.x(), to.x(), world.width(), wraps(world, 'wrapsX'))
+      ),
+      Math.sign(
+        wrappedDelta(from.y(), to.y(), world.height(), wraps(world, 'wrapsY'))
+      ),
     ];
   }
 
