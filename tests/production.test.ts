@@ -2,7 +2,9 @@ import {
   AbrahamLincoln,
   ElizabethI,
   GenghisKhan,
+  JosephStalin,
   MahatmaGandhi,
+  NapoleonI,
   Shaka,
 } from '@civ-clone/civ1-civilization/Leaders';
 import { Despotism, Monarchy } from '@civ-clone/civ1-government/Governments';
@@ -706,6 +708,9 @@ describe('buildItemInCity', (): void => {
       expect(shaka[0]).equal(1);
       expect(gandhi[0]).equal(1);
       expect(elizabeth[0]).equal(2);
+      // Napoleon's Expansion is 5/3 × 6/5, which is 2 but for rounding, and Stalin's 6/7.
+      expect((await founders(NapoleonI))[0]).equal(2);
+      expect((await founders(JosephStalin))[0]).equal(1);
 
       // With one of the city's own out, only the Expansionist's city builds another, and not a third.
       expect(none[1]).not.equal(Settlers);

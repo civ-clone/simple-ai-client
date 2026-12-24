@@ -88,7 +88,8 @@ units claim the same tile, nor a tile one is heading for. Civ1's policy (`civ1Te
 values irrigation, mines and roads by what `civ1-world`'s yield rules say they add under the player's government (an
 irrigated Grassland or River tile adds nothing under Despotism), food at 2, shields at 1.5 and trade at 1, food or
 shields half as much again when the city has at most 1 of it to spare, and half for a tile the city doesn't work; it
-wants a terrain worker for every six cities. Those terrain workers don't count towards the Settlers Civ1's production
+wants a terrain worker for every six cities, times how keen the leader is to found cities (so every two for a
+Perfectionist and every ten for an Expansionist). Those terrain workers don't count towards the Settlers Civ1's production
 builds for founding cities (`isFoundingSettlers` in `lib/Civ1/buildItemInCity.ts`); any more on terrain jobs, which took
 one for want of a site, do.
 
