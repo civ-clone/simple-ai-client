@@ -37,6 +37,7 @@ import scoreUnitMove, {
 } from './scoreUnitMove';
 import { alliedCityAt, hasTreaty } from '../Player/treaties';
 import lookupActions from '@civ-clone/base-strategy-ai/lib/actionLookup';
+import neighbourOf from '../neighbourOf';
 import shuffle from '../shuffle';
 import worthSabotaging from './sabotage';
 import { findsSomethingToSteal, missionsChosen } from './envoys';
@@ -385,9 +386,9 @@ export const moveUnit = async (
         from && to === unit.tile()
           ? from
               .getNeighbouringDirections()
-              .find((direction) => from.getNeighbour(direction) === to)
+              .find((direction) => neighbourOf(from, direction) === to)
           : undefined,
-      ahead = heading ? unit.tile().getNeighbour(heading) : null;
+      ahead = heading ? neighbourOf(unit.tile(), heading) : null;
 
     // Shuffled before sorting (which is stable), so that the other steps that score the same are equally likely to be
     //  taken.

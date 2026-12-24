@@ -49,11 +49,10 @@ export type UnitGame = {
   takeTurns: (n?: number, after?: () => void) => Promise<void>;
 };
 
-// `map` is a `simpleRLELoader` map, `height` rows of `width` tiles, of which the player knows those `known` accepts.
-export const unitGame = async (
-  map: string,
-  height: number,
-  width: number,
+// The game on a world `buildWorld` makes (one with edges, say) from the game's registries, of which the player knows the
+//  tiles `known` accepts.
+export const unitGameOn = async (
+  buildWorld: (game: Game) => Promise<World>,
   Governments: typeof Government,
   known: (tile: Tile) => boolean = () => true
 ): Promise<UnitGame> => {
@@ -71,11 +70,7 @@ export const unitGame = async (
   game.rules.register(...playerTurnStart(game.rules, game.cities, game.units));
   game.pathFinders.register(BasePathFinder);
 
-  const world = await simpleRLELoader(game.rules, game.terrainFeatures)(
-      map,
-      height,
-      width
-    ),
+  const world = await buildWorld(game),
     player = new Player(game.rules),
     playerResearch = new PlayerResearch(player, game.advances, game.rules);
 
@@ -177,6 +172,21 @@ export const unitGame = async (
     },
   };
 };
+
+// `map` is a `simpleRLELoader` map, `height` rows of `width` tiles, of which the player knows those `known` accepts.
+export const unitGame = (
+  map: string,
+  height: number,
+  width: number,
+  Governments: typeof Government,
+  known: (tile: Tile) => boolean = () => true
+): Promise<UnitGame> =>
+  unitGameOn(
+    (game: Game): Promise<World> =>
+      simpleRLELoader(game.rules, game.terrainFeatures)(map, height, width),
+    Governments,
+    known
+  );
 
 // Where `unit` stands, as `x,y`.
 export const at = (unit: Unit): string =>
