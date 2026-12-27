@@ -7,9 +7,15 @@ import Tile, { INeighbouringTiles } from '@civ-clone/core-world/Tile';
 export const neighbourOf = (
   tile: Tile,
   direction: INeighbouringTiles
-): Tile | null =>
-  typeof tile.neighbour === 'function'
-    ? tile.neighbour(direction)
+): Tile | null => {
+  // Named here, not read off `Tile`, so that this compiles against a core-world from before edges too.
+  const withEdges = tile as Tile & {
+    neighbour?: (direction: INeighbouringTiles) => Tile | null;
+  };
+
+  return typeof withEdges.neighbour === 'function'
+    ? withEdges.neighbour(direction)
     : tile.getNeighbour(direction);
+};
 
 export default neighbourOf;

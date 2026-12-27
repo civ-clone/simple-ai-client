@@ -92,8 +92,14 @@ const wrappedDelta = (
 
 // Whether `world` wraps on an axis. A world from a copy of core-world that predates edges can't say, and wraps both
 //  ways.
-const wraps = (world: World, axis: 'wrapsX' | 'wrapsY'): boolean =>
-  typeof world[axis] !== 'function' || world[axis]();
+const wraps = (world: World, axis: 'wrapsX' | 'wrapsY'): boolean => {
+  // Named here, not read off `World`, so that this compiles against a core-world from before edges too.
+  const wrapsOnAxis = (
+    world as unknown as Partial<Record<'wrapsX' | 'wrapsY', () => boolean>>
+  )[axis];
+
+  return typeof wrapsOnAxis !== 'function' || wrapsOnAxis.call(world);
+};
 
 // The way from `from` to `to` along the grid's two square axes, as signs: on the square grid storage x and y the short
 //  way round, as v474.05 scores a step; on a staggered isometric grid its logical axes, whose king's moves are the
