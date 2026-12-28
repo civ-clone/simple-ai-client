@@ -42,6 +42,7 @@ import Garrison from './Strategies/Unit/Garrison';
 import Knowledge from '@civ-clone/base-strategy-ai/lib/Knowledge';
 import MissionAndMove from './Strategies/Unit/MissionAndMove';
 import NegotiationAnswers from './Strategies/Diplomacy/NegotiationAnswers';
+import TradeGoodsAnswer from './Strategies/City/TradeGoodsAnswer';
 import NoteDisorder from './Strategies/City/NoteDisorder';
 import PreventDisorder from './Strategies/City/PreventDisorder';
 import AirWar from './Strategies/Unit/AirWar';
@@ -169,6 +170,7 @@ export const createStrategies = (
     new ChooseGovernment(dependencies, knowledge),
     // `chooseFromList`.
     new NegotiationAnswers(dependencies, knowledge),
+    new TradeGoodsAnswer(dependencies, knowledge),
     // `AfterTurn`, once the player's units have moved. The rates after the Entertainers, so that luxuries can make up
     //  for the cities they couldn't calm.
     new PreventDisorder(dependencies, knowledge, civ1DisorderPolicy),

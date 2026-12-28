@@ -58,6 +58,7 @@ knowledge)` builds the pack and `register(game)` registers it. In registration o
 | `Strategies/Science/ChooseResearch`       | a `PlayerResearch` choice                    | picks research at random, an advance the leader wants first                    | generic |
 | `Strategies/Civ1/ChooseGovernment`        | a `PlayerGovernment` choice                  | picks the government the player would choose, after Anarchy                    | Civ1    |
 | `Strategies/Diplomacy/NegotiationAnswers` | `ChooseFromList` for `negotiation.next-step` | answers each negotiation step; any other list gets a random pick               | generic |
+| `Strategies/City/TradeGoodsAnswer`        | `ChooseFromList` for `city.trade-goods`      | takes the first goods offered for a Caravan just built                         | generic |
 | `Strategies/City/PreventDisorder`         | `AfterTurn`                                  | keeps cities out of civil disorder, by the ruleset's `DisorderPolicy`          | generic |
 | `Strategies/Turn/TradeRates`              | `AfterTurn`                                  | sets the tax, luxury and science rates, by the ruleset's `TradeRatePolicy`     | generic |
 | `Strategies/City/SpendTreasury`           | `AfterTurn`                                  | spends the treasury over a reserve finishing builds, by the ruleset's `SpendingPolicy` | generic |
