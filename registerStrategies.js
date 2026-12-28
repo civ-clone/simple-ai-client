@@ -30,6 +30,7 @@ const FoundCapital_1 = require("./Strategies/Unit/FoundCapital");
 const Garrison_1 = require("./Strategies/Unit/Garrison");
 const MissionAndMove_1 = require("./Strategies/Unit/MissionAndMove");
 const NegotiationAnswers_1 = require("./Strategies/Diplomacy/NegotiationAnswers");
+const TradeGoodsAnswer_1 = require("./Strategies/City/TradeGoodsAnswer");
 const NoteDisorder_1 = require("./Strategies/City/NoteDisorder");
 const PreventDisorder_1 = require("./Strategies/City/PreventDisorder");
 const AirWar_1 = require("./Strategies/Unit/AirWar");
@@ -115,6 +116,7 @@ const createStrategies = (dependencies, civ1 = knowledge_1.default, victoryDepen
         new ChooseGovernment_1.default(dependencies, knowledge),
         // `chooseFromList`.
         new NegotiationAnswers_1.default(dependencies, knowledge),
+        new TradeGoodsAnswer_1.default(dependencies, knowledge),
         // `AfterTurn`, once the player's units have moved. The rates after the Entertainers, so that luxuries can make up
         //  for the cities they couldn't calm.
         new PreventDisorder_1.default(dependencies, knowledge, disorder_1.default),
