@@ -112,20 +112,14 @@ const claimSite = (
 export const STUCK_TURNS = 5;
 export const AVOID_TURNS = 20;
 
-interface Journey {
-  target: Tile;
-  // The fewest tiles it has had left to go, and the turn it first did.
-  left: number;
-  since: number;
-}
-
-// How each worker's way to its site is going, and the sites each gave up, with the turn it may choose them again. Not
-//  saved: a game loaded starts counting afresh, as it does choosing the sites.
-const journeys = new WeakMap<Unit, Journey>(),
-  givenUp = new WeakMap<Unit, Map<Tile, number>>();
-
-const mayChoose = (dependencies: Dependencies, unit: Unit, site: Tile) =>
-  (givenUp.get(unit)?.get(site) ?? 0) <= dependencies.turn.value();
+// Whether `unit` hasn't lately given `site` up. A game loaded starts counting afresh, as it does choosing the sites.
+const mayChoose = (
+  dependencies: Dependencies,
+  memory: Memory,
+  unit: Unit,
+  site: Tile
+): boolean =>
+  (memory.sitesGivenUp.get(unit)?.get(site) ?? 0) <= dependencies.turn.value();
 
 // Whether `unit` has gone `STUCK_TURNS` without coming nearer `target`: another player's units can keep it off a tile on
 //  its way for good, and it would walk to and fro in front of them.
@@ -138,10 +132,10 @@ const isStuck = (
 ): boolean => {
   const turn = dependencies.turn.value(),
     left = memory.unitPathData.get(unit)?.length ?? movesBetween(tile, target),
-    journey = journeys.get(unit);
+    journey = memory.siteJourneys.get(unit);
 
   if (!journey || journey.target !== target || left < journey.left) {
-    journeys.set(unit, { target, left, since: turn });
+    memory.siteJourneys.set(unit, { target, left, since: turn });
 
     return false;
   }
@@ -157,11 +151,11 @@ const giveUp = (
   target: Tile
 ): void => {
   const sites = memory.targets.goodSitesForCities,
-    avoided = givenUp.get(unit) ?? new Map<Tile, number>();
+    avoided = memory.sitesGivenUp.get(unit) ?? new Map<Tile, number>();
 
   avoided.set(target, dependencies.turn.value() + AVOID_TURNS);
-  givenUp.set(unit, avoided);
-  journeys.delete(unit);
+  memory.sitesGivenUp.set(unit, avoided);
+  memory.siteJourneys.delete(unit);
   memory.unitTargetData.delete(unit);
   memory.unitPathData.delete(unit);
 
@@ -210,7 +204,9 @@ const settleFirst = (
   }
 
   const sites = byDistance(memory, tile)
-      .filter((site: Tile): boolean => mayChoose(dependencies, unit, site))
+      .filter((site: Tile): boolean =>
+        mayChoose(dependencies, memory, unit, site)
+      )
       .map((site: Tile): Site | null => siteAt(dependencies, player, site))
       .filter((site): site is Site => site !== null && site.tile !== tile),
     roomy = sites.filter(({ crowded }) => !crowded),
@@ -296,7 +292,7 @@ export const settlerWork = (
       tile,
       // Only ever given up where the rule set judges the sites.
       byDistance(memory, tile).filter((site: Tile): boolean =>
-        mayChoose(dependencies, unit, site)
+        mayChoose(dependencies, memory, unit, site)
       )
     );
   }
