@@ -24,6 +24,14 @@ const orders_1 = require("@civ-clone/base-strategy-ai/lib/Unit/orders");
 const moveUnit_1 = require("../../lib/Unit/moveUnit");
 // How many squares beside a target a unit tries to find a path to, nearest first.
 const APPROACHES = 3;
+// Has `unit` take `action`, and returns whether it came to anything. One that's refused leaves the unit as it was, with
+//  its moves (an incited revolt its player can't pay for): taken as done, the unit was handed back with the same
+//  choice to make until the turn's action limit (civ-clone/web-renderer#1125).
+const carriesOut = (unit, action) => {
+    const moves = unit.moves().value();
+    unit.action(action);
+    return true;
+};
 class Envoys extends AIStrategy_1.default {
     constructor() {
         super(...arguments);
@@ -137,24 +145,24 @@ _Envoys_targets = new WeakMap(), _Envoys_instances = new WeakSet(), _Envoys_plan
             continue;
         }
         const offered = unit.actions(tile);
-        let action;
+        let actions;
         if (trader) {
-            action = (0, envoys_1.routeFor)(offered);
+            const route = (0, envoys_1.routeFor)(offered);
+            actions = route ? [route] : [];
         }
         else {
             if (!choices.has(city)) {
                 choices.set(city, (0, mission_1.missionChoice)(unit, city, dependencies.ruleRegistry));
             }
-            action = (0, envoys_1.missionFor)(dependencies, unit, city, offered, () => choices.get(city));
+            actions = (0, envoys_1.missionsFor)(dependencies, unit, city, offered, () => choices.get(city));
         }
-        if (action === null) {
+        if (!actions.some((action) => carriesOut(unit, action))) {
             if (city === target) {
                 offeredNothing(city);
             }
             continue;
         }
         __classPrivateFieldGet(this, _Envoys_targets, "f").delete(unit);
-        unit.action(action);
         return true;
     }
     return false;

@@ -40,7 +40,8 @@ export declare const planPassenger: (
   memory: Memory,
   unit: Unit,
   role: Role,
-  candidates: Tile[]
+  candidates: Tile[],
+  isWorthIt?: (target: Tile) => boolean
 ) => Passenger | null;
 export declare const dropPassenger: (memory: Memory, unit: Unit) => void;
 export declare const travel: (

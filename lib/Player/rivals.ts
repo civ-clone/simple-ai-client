@@ -14,7 +14,7 @@ import { continentOf } from '../City/explorers';
 import { hasTreaty } from './treaties';
 import { knowsCity } from './knownCities';
 import { liveCities } from '../City/liveCities';
-import { militaryPower } from '@civ-clone/core-power/lib/strength';
+import { militaryPower, strength } from '@civ-clone/core-power/lib/strength';
 import { product } from '@civ-clone/base-leader-personality/lib/combine';
 
 export const isEnemy = (
@@ -41,6 +41,34 @@ export const confidentPower = (
   power: number = powerOfPlayer(dependencies, player)
 ): number =>
   power * product(dependencies.ruleRegistry, AttackConfidence, player, other);
+
+// Whether `player`'s power, as its leader sees it against `other`'s (`confidentPower`), is more than `power`. It stops
+//  counting `player`'s units once they're enough, as no unit takes power away.
+export const hasPowerOver = (
+  dependencies: Dependencies,
+  player: Player,
+  other: Player,
+  power: number
+): boolean => {
+  const confidence = product(
+      dependencies.ruleRegistry,
+      AttackConfidence,
+      player,
+      other
+    ),
+    total = { attack: 0, defence: 0 };
+
+  return dependencies.unitRegistry
+    .getByPlayer(player)
+    .some((unit: Unit): boolean => {
+      const { attack, defence } = strength(unit, dependencies.ruleRegistry);
+
+      total.attack += attack;
+      total.defence += defence;
+
+      return power < (total.attack + total.defence) * confidence;
+    });
+};
 
 // The enemy cities `player` knows of, still standing (civ-clone/web-renderer#1163): those it has seen, and those its
 //  rule set says it knows of unseen (`knowsCity`).

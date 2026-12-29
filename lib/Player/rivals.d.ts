@@ -21,6 +21,12 @@ export declare const confidentPower: (
   other: Player,
   power?: number
 ) => number;
+export declare const hasPowerOver: (
+  dependencies: Dependencies,
+  player: Player,
+  other: Player,
+  power: number
+) => boolean;
 export declare const knownEnemyCities: (
   dependencies: Dependencies,
   player: Player

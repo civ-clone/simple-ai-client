@@ -302,12 +302,13 @@ const exactly = (actions: Action[], name: string): Action | undefined =>
       action.constructor === MISSIONS[name] && !breaksTreaty(action)
   );
 
-// The mission `unit` carries out on `city` of the `offered` actions: the one the ruleset chooses (`MissionChoice`, asked
-//  once here), or, when that one isn't offered, what the original falls back on when a mission can't be carried out:
+// The missions `unit` tries on `city`, of the `offered` actions, in order: the one the ruleset chooses (`MissionChoice`,
+//  asked once here), then what the original falls back on when a mission isn't offered or can't be carried out:
 //  a theft with nothing to take becomes a sabotage, or an embassy under a treaty (`unit_spy.cpp:432-437`); an incited
 //  revolt the player can't pay for becomes a theft (`:851`); an embassy there already is becomes an investigation
-//  (`:290`). `null` when there's nothing to do.
-export const missionFor = (
+//  (`:290`). Empty when there's nothing to do. An action is offered whether or not it would be refused (an incited revolt
+//  the player can't pay for), so the caller goes on to the next when one is.
+export const missionsFor = (
   dependencies: Dependencies,
   unit: Unit,
   city: City,
@@ -315,11 +316,11 @@ export const missionFor = (
   // The ruleset's choice, asked here unless the caller already has it (`undefined` is an answer: no choice).
   choose: () => string | undefined = (): string | undefined =>
     missionChoice(unit, city, dependencies.ruleRegistry)
-): Action | null => {
+): Action[] => {
   const chosen = choose();
 
   if (chosen === undefined) {
-    return null;
+    return [];
   }
 
   const underTreaty =
@@ -338,13 +339,17 @@ export const missionFor = (
         underTreaty ? 'establish-embassy' : 'industrial-sabotage',
       ],
       'establish-embassy': ['investigate-city'],
-    },
-    [action] = [chosen, ...(fallbacks[chosen] ?? [])]
-      .map((name: string): Action | undefined => exactly(offered, name))
-      .filter((action): action is Action => action !== undefined);
+    };
 
-  return action ?? null;
+  return [chosen, ...(fallbacks[chosen] ?? [])]
+    .map((name: string): Action | undefined => exactly(offered, name))
+    .filter((action): action is Action => action !== undefined);
 };
+
+// The first of `missionsFor`, or `null` when there's nothing to do.
+export const missionFor = (
+  ...args: Parameters<typeof missionsFor>
+): Action | null => missionsFor(...args)[0] ?? null;
 
 // The route `unit` sets up on `city` of the `offered` actions: the ruleset's `EstablishTradeRoute`, never its help with
 //  a Wonder (Classic: a computer player's Caravan always sets up a route, `unit_caravan_enter_city`). `null` with none.
