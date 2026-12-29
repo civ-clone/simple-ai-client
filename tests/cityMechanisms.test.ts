@@ -1,6 +1,8 @@
 // Civ2's city mechanisms (civ-clone/web-renderer#1007, M2c), each built from its base package or core seam on a Civ1
 //  game, as a ruleset with them registers them: per-square yields for a city (`CityTileYield`), a ruleset's own
 //  disorder record and moods, Capitalization, a change penalty (`ProductionChanged`) and Farmland.
+import Client from '@civ-clone/core-client/Client';
+import AIClient from '@civ-clone/core-ai-client/AIClient';
 import {
   Cathedral,
   Colosseum,
@@ -389,6 +391,39 @@ describe('Civ2 city mechanisms (M2c)', (): void => {
       await strategy.attempt(action);
 
       expect(cityBuild.building()!.item()).to.equal(Temple);
+    });
+  });
+
+  describe("a unit a person's city repeats (civ-clone/web-renderer#1133)", (): void => {
+    // What a city with a Warrior to build, and `shields` in it, is building once the turn has started.
+    const building = async (
+      ClientType: new (...args: any[]) => Client,
+      shields: number = 0
+    ): Promise<unknown> => {
+      const { city, dependencies, game, player } = await setUp({ size: 1 }),
+        cityBuild = game.cityBuilds.getByCity(city);
+
+      game.clients.register(new ClientType(player));
+      cityBuild.build(Warrior as unknown as IBuildable);
+
+      if (shields > 0) {
+        cityBuild.add(new Yield(shields));
+      }
+
+      await new ChooseProduction(dependencies, civ1Knowledge).attempt(
+        new BeforeTurn(player, player)
+      );
+
+      return cityBuild.building()!.item();
+    };
+
+    it("should be chosen again when the computer plays the person's seat, before it has shields", async (): Promise<void> => {
+      expect(await building(Client)).to.equal(Temple);
+      expect(await building(Client, 1)).to.equal(Warrior);
+    });
+
+    it("should be left alone in a computer player's city, which chose it", async (): Promise<void> => {
+      expect(await building(AIClient)).to.equal(Warrior);
     });
   });
 

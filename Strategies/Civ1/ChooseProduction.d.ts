@@ -17,6 +17,7 @@ export declare class ChooseProduction extends AIStrategy {
   handles(action: PlayerAction): boolean;
   attempt(action: PlayerAction<CityBuild> | BeforeTurn): boolean;
   reviewCapitalization(player: Player): void;
+  reviewRepeatedUnits(player: Player): void;
   choose(player: Player, city: City): void;
 }
 export default ChooseProduction;

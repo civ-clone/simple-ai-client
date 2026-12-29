@@ -2,6 +2,9 @@
 //  outside the turn (`choose`). And at the start of each turn, a city building Capitalization (an item that's never
 //  finished, so the choice is never offered again) chooses again, so that it builds something once something is worth
 //  building; it only stays on Capitalization while nothing is. Only a ruleset with Capitalization has such a city.
+//
+// So does a city of a person's seat played for them ("Automate"), when it has just finished a unit and the rules have
+//  it build another: Civ1 and Civ2 repeat a unit in a person's city and never ask again (civ-clone/web-renderer#1133).
 import buildItemInCity, {
   ProductionPolicy,
   defaultProductionPolicy,
@@ -15,6 +18,8 @@ import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
 import Knowledge from '@civ-clone/base-strategy-ai/lib/Knowledge';
 import Player from '@civ-clone/core-player/Player';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
+import Unit from '@civ-clone/core-unit/Unit';
+import isHuman from '@civ-clone/civ1-difficulty/isHuman';
 
 export class ChooseProduction extends AIStrategy {
   private _policyFor: (player: Player) => ProductionPolicy;
@@ -39,6 +44,7 @@ export class ChooseProduction extends AIStrategy {
   attempt(action: PlayerAction<CityBuild> | BeforeTurn): boolean {
     if (action instanceof BeforeTurn) {
       this.reviewCapitalization(action.player());
+      this.reviewRepeatedUnits(action.player());
 
       return true;
     }
@@ -57,6 +63,32 @@ export class ChooseProduction extends AIStrategy {
       .filter((city: City): boolean =>
         isBuildingCapitalization(dependencies.cityBuildRegistry.getByCity(city))
       )
+      .forEach((city: City): void => this.choose(player, city));
+  }
+
+  // Chooses again for each of `player`'s cities with a unit to build and no shields in it yet, for a person's seat.
+  //  A computer player's own cities are always asked, so they never have a unit they didn't choose.
+  reviewRepeatedUnits(player: Player): void {
+    const { cityBuildRegistry, cityRegistry, clientRegistry } =
+      this.dependencies();
+
+    if (!isHuman(player, clientRegistry)) {
+      return;
+    }
+
+    cityRegistry
+      .getByPlayer(player)
+      .filter((city: City): boolean => {
+        const cityBuild = cityBuildRegistry.getByCity(city);
+
+        return (
+          cityBuild.progress().value() === 0 &&
+          Object.prototype.isPrototypeOf.call(
+            Unit,
+            cityBuild.building()?.item() ?? Object
+          )
+        );
+      })
       .forEach((city: City): void => this.choose(player, city));
   }
 
