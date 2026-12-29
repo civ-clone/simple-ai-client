@@ -101,6 +101,8 @@ class SimpleAIClient extends StrategyAIClient_1.default {
         // same name cannot express.
         super(player, strategyRegistry, randomNumberGenerator);
         this._knowledge = knowledge_1.default;
+        // How many actions this turn allows over the base client's limit.
+        this._extraActions = 0;
         this._strategies = strategyRegistry;
         // The city improvement, requirement, specialist, trade rate and trait registries aren't arguments, so that callers
         //  passing the others by position (the arena looks for `strategyRegistry`'s) are unaffected. Only the strategies use
@@ -166,11 +168,16 @@ class SimpleAIClient extends StrategyAIClient_1.default {
     //  Civ2 Fundamentalist can have over 1,000 units, and with a fixed limit of 1,000 the rest of them, and the cities
     //  after them, did nothing (civ-clone/web-renderer#2493).
     actionLimit() {
+        return super.actionLimit() + this._extraActions;
+    }
+    // Counted once, as the turn starts: units lost during it have had their actions, so they still count.
+    takeTurn() {
         const { cityRegistry, unitRegistry } = this._dependencies, player = this.player();
-        return (super.actionLimit() +
+        this._extraActions =
             ACTIONS_EACH *
                 (unitRegistry.getByPlayer(player).length +
-                    cityRegistry.getByPlayer(player).length));
+                    cityRegistry.getByPlayer(player).length);
+        return super.takeTurn();
     }
     // TODO: Remove this when it's working as expected
     actionLimitReached(action) {

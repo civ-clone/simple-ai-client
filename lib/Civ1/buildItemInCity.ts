@@ -21,7 +21,7 @@ import BuildWeight from '@civ-clone/base-leader-personality/Rules/Player/BuildWe
 import Expansion from '@civ-clone/base-leader-personality/Rules/Player/Expansion';
 import { product } from '@civ-clone/base-leader-personality/lib/combine';
 import { Attack, Defence, Movement } from '@civ-clone/core-unit/Yields';
-import { BaseYield } from '@civ-clone/core-unit/Rules/Yield';
+import baseYieldOf from '../Unit/unitType';
 import BuildItem from '@civ-clone/core-city-build/BuildItem';
 import Buildable from '@civ-clone/core-city-build/Buildable';
 import City from '@civ-clone/core-city/City';
@@ -251,37 +251,20 @@ const settlersWouldHaveWork = (
   );
 };
 
-// The value of a unit type's `YieldType` (`Attack`, `Defence`) before anything modifies it.
-const baseYield = (
-  dependencies: Dependencies,
-  item: object,
-  YieldType: typeof Yield
-): number => {
-  const unitYield = new YieldType();
-
-  dependencies.ruleRegistry.process(
-    BaseYield,
-    item as unknown as typeof Unit,
-    unitYield
-  );
-
-  return unitYield.value();
-};
-
 const isLandUnitType = (item: object): boolean =>
   Object.prototype.isPrototypeOf.call(Land, item);
 
 // A unit type built to attack rather than defend, as `isAttacker` judges a unit.
 const isAttackerType = (dependencies: Dependencies, item: object): boolean =>
   isLandUnitType(item) &&
-  baseYield(dependencies, item, Attack) >
-    baseYield(dependencies, item, Defence);
+  baseYieldOf(dependencies, item, Attack) >
+    baseYieldOf(dependencies, item, Defence);
 
 // A unit type that can explore: a land unit that can fight, not a worker (one that `Terraforms`).
 const isExplorerType = (dependencies: Dependencies, item: object): boolean =>
   isLandUnitType(item) &&
   !hasTrait(item as typeof Unit, Terraforms, dependencies.ruleRegistry) &&
-  baseYield(dependencies, item, Attack) > 0;
+  baseYieldOf(dependencies, item, Attack) > 0;
 
 // How many of the player's units match `isUnit`, and how many more its cities are building that match `isType`, so
 //  that cities choosing in the same turn don't all build the last one wanted.
@@ -320,7 +303,7 @@ export const chooseUnit = (
       .map((buildItem: BuildItem) => ({
         UnitType: buildItem.item() as unknown as typeof Unit,
         cost: buildItem.cost().value(),
-        strength: baseYield(dependencies, buildItem.item(), YieldType),
+        strength: baseYieldOf(dependencies, buildItem.item(), YieldType),
         turns: turnsToBuild(buildItem),
       }))
       .filter(({ strength }): boolean => strength > 0),
@@ -832,7 +815,7 @@ export const buildItemInCity = (
     //  chosen for a target only a longer-ranged one reaches.
     //  Fighters and paratroopers don't depend on reach, so they're asked once.
     const reachOf = (buildItem: BuildItem): number =>
-        baseYield(dependencies, buildItem.item(), Movement),
+        baseYieldOf(dependencies, buildItem.item(), Movement),
       longest = Math.max(...items.map(reachOf)),
       anyWanted = airWanted(dependencies, player, targets, city, kind, longest);
 

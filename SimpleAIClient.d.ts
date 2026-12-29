@@ -41,6 +41,7 @@ export declare class SimpleAIClient extends StrategyAIClient {
   private get _enemyUnitsToAttack();
   private get _goodSitesForCities();
   private get _landTilesToExplore();
+  private _extraActions;
   private get _seaTilesToExplore();
   private get _undefendedCities();
   constructor(
@@ -77,6 +78,7 @@ export declare class SimpleAIClient extends StrategyAIClient {
     error: unknown
   ): boolean;
   protected actionLimit(): number;
+  takeTurn(): Promise<void>;
   protected actionLimitReached(action: MandatoryPlayerAction): void;
   protected unhandledAction(action: MandatoryPlayerAction): void;
   private buildItemInCity;
