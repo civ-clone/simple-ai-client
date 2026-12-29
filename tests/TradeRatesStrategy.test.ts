@@ -256,6 +256,8 @@ describe('TradeRates', (): void => {
       }),
       asked: ScienceRateState[] = [];
 
+    setup.game.playerTreasuries.getByPlayer(setup.player)[0].set(1234);
+
     setup.game.rules.register(
       new ScienceRateWanted(
         new Effect((player: Player, state: ScienceRateState): number => {
@@ -272,7 +274,7 @@ describe('TradeRates', (): void => {
     expect(asked).to.deep.equal([
       {
         luxuries: 1,
-        gold: asked[0].gold,
+        gold: 1234,
         scienceBias: 1,
         turn: setup.game.turn.value(),
       },

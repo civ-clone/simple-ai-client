@@ -1,8 +1,18 @@
+import {
+  requiresAdvance,
+  requiresWonder,
+} from '@civ-clone/civ1-spaceship/Requirements';
 import civ1ConquestPolicy, {
   CONQUEST_WEIGHT,
   givingWayToSpace,
 } from '../lib/Civ1/conquest';
 import ComputerSpaceshipPart from '@civ-clone/base-spaceship/lib/Rules/ComputerSpaceshipPart';
+import { SpaceFlight } from '@civ-clone/civ1-science/Advances';
+import Layout from '@civ-clone/core-spaceship/Layout';
+import LayoutRegistry from '@civ-clone/core-spaceship/LayoutRegistry';
+import Requirement from '@civ-clone/core-requirement/Requirement';
+import RequirementRegistry from '@civ-clone/core-requirement/RequirementRegistry';
+import { createStrategies } from '../registerStrategies';
 import Effect from '@civ-clone/core-rule/Effect';
 import InteractionRegistry from '@civ-clone/core-diplomacy/InteractionRegistry';
 import { Palace } from '@civ-clone/civ1-city-improvement/CityImprovements';
@@ -22,6 +32,7 @@ let turns = 0;
 
 const setUp = (ship: 'flight' | 'building' | 'none', rules: boolean) => {
   const ruleRegistry = new RuleRegistry(),
+    requirementRegistry = new RequirementRegistry(new RuleRegistry()),
     player = new Player(ruleRegistry),
     enemy = new Player(ruleRegistry),
     // Land squares in a row, each next to the one before and after.
@@ -41,6 +52,11 @@ const setUp = (ship: 'flight' | 'building' | 'none', rules: boolean) => {
       getNeighbours: () => [tiles[index - 1], tiles[index + 1]].filter(Boolean),
       distanceFrom: (other: unknown) => Math.abs(tiles.indexOf(other) - index),
     })
+  );
+
+  requirementRegistry.add(
+    null,
+    ...([...requiresWonder, ...requiresAdvance] as Requirement[])
   );
 
   if (rules) {
@@ -64,11 +80,20 @@ const setUp = (ship: 'flight' | 'building' | 'none', rules: boolean) => {
       playerWorldRegistry: {
         getByPlayer: () => ({ includes: () => true }),
       } as any,
+      // Space Flight could be researched now, so where it races for space it weighs on that.
+      playerResearchRegistry: {
+        getByPlayer: () => ({
+          available: () => [SpaceFlight],
+          completed: () => false,
+        }),
+      } as any,
+      requirementRegistry,
       ruleRegistry,
       turn: { value: () => turn } as any,
     }),
     victory = createVictoryDependencies({
       spaceshipRegistry: {
+        getActiveByPlayer: () => null,
         getBy: (key: string, owner: Player) =>
           owner === enemy && ship !== 'none'
             ? [
@@ -82,6 +107,9 @@ const setUp = (ship: 'flight' | 'building' | 'none', rules: boolean) => {
     });
 
   return {
+    dependencies,
+    player,
+    victory,
     capital,
     weight: () => civ1ConquestPolicy.weight(dependencies, victory, player),
     target: () => civ1ConquestPolicy.target(dependencies, victory, player),
@@ -148,5 +176,41 @@ describe('conquest beside the space race', (): void => {
   it('comes before it past half its weight in Civ1, as ever', (): void => {
     expect(played(1, 2, false)).equal('conquest');
     expect(played(1, 0.9, false)).equal('space');
+  });
+
+  it("is left out of the pack's ship building and its research, but not of the campaign", (): void => {
+    class OtherLayout extends Layout {}
+
+    const { dependencies, player, victory } = setUp('flight', true),
+      layouts = new LayoutRegistry();
+
+    layouts.register(OtherLayout);
+
+    const strategies = createStrategies(
+        dependencies,
+        undefined,
+        victory,
+        layouts
+      ),
+      // What `name` plays for, of the goals it was given.
+      goalOf = (name: string): string | undefined =>
+        goalFor(
+          (
+            strategies.find(
+              (strategy) => strategy.constructor.name === name
+            ) as unknown as { _goals: VictoryGoal[] }
+          )._goals,
+          dependencies,
+          victory,
+          player
+        )?.name;
+
+    // A conquest at full weight, and a race for space at 1.
+    expect(civ1ConquestPolicy.weight(dependencies, victory, player)).equal(
+      CONQUEST_WEIGHT
+    );
+    expect(goalOf('BuildSpaceship')).equal('space');
+    expect(goalOf('ResearchForGoal')).equal('space');
+    expect(goalOf('Campaign')).equal('conquest');
   });
 });
