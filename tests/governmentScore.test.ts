@@ -295,6 +295,36 @@ describe('governments by what they do (governmentScore)', (): void => {
     );
   });
 
+  it('should charge a government that loses any science all of it', (): void => {
+    const squares: Square[] = [[2, 1, 3]],
+      scoreWith = (research: number, science: number): number => {
+        const { dependencies, player } = setUp({
+          squares,
+          size: 3,
+          units: 0,
+          research,
+        });
+
+        // The same government, losing `science` of a city's science or none of it.
+        dependencies.ruleRegistry.register(
+          new GovernmentTerms(
+            new Criterion(
+              (Type: typeof Government): boolean => Type === Fundamentalism
+            ),
+            new Effect(() => ({ science }))
+          )
+        );
+
+        return governmentScore(dependencies, player, Fundamentalism)!;
+      };
+
+    // Four cities of 3 trade, half of it science: 1.5 a city, by (0 + 3) / 4.
+    expect(scoreWith(50, 1) - scoreWith(50, 0.5)).closeTo(4 * 1.5 * 0.75, 1e-9);
+    // However small the loss.
+    expect(scoreWith(50, 0.9)).equal(scoreWith(50, 0.5));
+    expect(scoreWith(0, 0.5)).equal(scoreWith(0, 1));
+  });
+
   it('should stay with the government it has unless another is worth a sixteenth of its trade more', (): void => {
     // Monarchy is worth a little more than Communism for these cities (Communism's corruption is the same everywhere,
     //  the capital included), but less than the 2 of their 32 trade a revolution has to repay.

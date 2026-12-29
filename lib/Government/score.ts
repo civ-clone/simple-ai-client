@@ -214,7 +214,10 @@ export const governmentScore = (
           corruption.perDistance * (corruption.fixedDistance ?? city.distance)
         ),
       scienceLost =
-        ((scienceBias + 3) / 4) * (1 - science) * research * city.trade;
+        // All of the science for a government that loses any of it (Civ2's Fundamentalism), not only the share it
+        //  loses: the original takes its whole `science_total` off that government's score (OpenCiv2 `city.cpp:3303`),
+        //  so a player with much science keeps away from it.
+        science < 1 ? ((scienceBias + 3) / 4) * research * city.trade : 0;
 
     return (
       total +
