@@ -12,6 +12,7 @@ export interface TradeRateState {
   scienceBias: number;
   scienceStopped: boolean;
   extraLuxuries?: number;
+  scienceWanted?: (luxuries: number) => number | null;
 }
 export declare const MAX_LUXURIES = 4;
 export declare const startingRates: (scienceBias: number) => Rates;
@@ -25,5 +26,6 @@ export declare const tradeRates: ({
   scienceBias,
   scienceStopped,
   extraLuxuries,
+  scienceWanted,
 }: TradeRateState) => Rates;
 export default tradeRates;

@@ -1,3 +1,6 @@
+import ScienceRateWanted, {
+  ScienceRateState,
+} from '@civ-clone/base-strategy-ai/Rules/ScienceRateWanted';
 import {
   AbrahamLincoln,
   ElizabethI,
@@ -243,6 +246,37 @@ describe('TradeRates', (): void => {
     await setup.afterTurn();
 
     expect(rates(setup)).to.equal('60/40/0');
+  });
+
+  it('should set the science the rule set wants, where it wants any (ScienceRateWanted, never Civ1)', async (): Promise<void> => {
+    const setup = await setUp({
+        leader: AbrahamLincoln,
+        rates: [5, 4, 1],
+        size: 1,
+      }),
+      asked: ScienceRateState[] = [];
+
+    setup.game.rules.register(
+      new ScienceRateWanted(
+        new Effect((player: Player, state: ScienceRateState): number => {
+          asked.push(state);
+
+          return 2;
+        })
+      )
+    );
+
+    await setup.afterTurn();
+
+    expect(rates(setup)).to.equal('20/70/10');
+    expect(asked).to.deep.equal([
+      {
+        luxuries: 1,
+        gold: asked[0].gold,
+        scienceBias: 1,
+        turn: setup.game.turn.value(),
+      },
+    ]);
   });
 
   it('should stop science once Genghis Khan has Robotics', async (): Promise<void> => {

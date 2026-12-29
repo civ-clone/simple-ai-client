@@ -19,6 +19,7 @@ import Research from '@civ-clone/base-trade-rate-research/Research';
 import Tax from '@civ-clone/base-trade-rate-tax/Tax';
 import ScienceBias from '@civ-clone/base-leader-personality/Rules/Player/ScienceBias';
 import TradeRate from '@civ-clone/core-trade-rate/TradeRate';
+import { scienceRateWanted } from '@civ-clone/base-strategy-ai/Rules/ScienceRateWanted';
 import { sum } from '@civ-clone/base-leader-personality/lib/combine';
 
 // The ruleset's part. `Civ1/tradeRates` has Civ1's.
@@ -82,6 +83,7 @@ export const adjustTradeRates = (
     scienceBias = sum(dependencies.ruleRegistry, ScienceBias, player),
     cities = dependencies.cityRegistry.getByPlayer(player),
     luxuriesBefore = luxuries.value(),
+    treasury = gold(dependencies, player),
     rates = tradeRates({
       // The original sets a new player's rates when the game starts. The engine starts everyone at its own, so they're
       //  replaced on the player's first turn.
@@ -100,10 +102,17 @@ export const adjustTradeRates = (
         policy.onTheEdge(dependencies, city)
       ),
       turn,
-      gold: gold(dependencies, player),
+      gold: treasury,
       scienceBias,
       scienceStopped: policy.scienceStopped(dependencies, player),
       extraLuxuries: extraLuxuries(memory.uncalmedCities.values()),
+      scienceWanted: (luxuries: number): number | null =>
+        scienceRateWanted(dependencies.ruleRegistry, player, {
+          luxuries,
+          gold: treasury,
+          scienceBias,
+          turn,
+        }),
     });
 
   playerTradeRates.setAll([
