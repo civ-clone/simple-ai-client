@@ -13,6 +13,8 @@ import Client from '@civ-clone/core-client/Client';
 import { Despotism } from '@civ-clone/civ1-government/Governments';
 import Difficulty from '@civ-clone/core-difficulty/Difficulty';
 import { Warrior } from '@civ-clone/civ1-unit/Units';
+import MarchCaution from '@civ-clone/base-leader-personality/Rules/Player/MarchCaution';
+import MilitaryStrength from '@civ-clone/core-power/Rules/MilitaryStrength';
 import Never from '@civ-clone/core-diplomacy/Expiries/Never';
 import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
 import Player from '@civ-clone/core-player/Player';
@@ -170,6 +172,54 @@ describe("a person's unseen cities (civ-clone/web-renderer#174)", (): void => {
     const path = memory.unitPathData.get(unit)!;
 
     expect(path.end()).equal(unseen.tile());
+  });
+
+  it('are marched on by a cautious leader only once it is a match for their player (civ-clone/web-renderer#2361)', async (): Promise<void> => {
+    const { addUnit, computers, dependencies, game, player, seen, unseen } =
+        await setup(Emperor, 52),
+      memory = createMemory(),
+      unit = addUnit(Warrior, 0, 1),
+      marches = (): boolean => {
+        // Judged once a turn.
+        game.turn.increment();
+        memory.unitPathData.delete(unit);
+        memory.targets.enemyCitiesToAttack.splice(0);
+        surveyTargets(dependencies, player, memory, civ1Knowledge);
+
+        return attackEnemyCity(dependencies, memory, unit);
+      };
+
+    seen.destroy();
+    computers.destroy();
+
+    let caution = 1;
+
+    game.rules.register(
+      new MarchCaution(new Effect(() => caution)),
+      new MilitaryStrength(new Effect(() => ({ attack: 1, defence: 1 })))
+    );
+
+    // One Warrior each.
+    new Warrior(null, unseen.player(), unseen.tile(), game.rules);
+
+    expect(marches()).true;
+
+    new Warrior(null, unseen.player(), unseen.tile(), game.rules);
+
+    expect(marches()).false;
+
+    // Half as strong is enough for a leader half as cautious, and any strength for one who isn't.
+    caution = 0.5;
+
+    expect(marches()).true;
+
+    new Warrior(null, unseen.player(), unseen.tile(), game.rules);
+
+    expect(marches()).false;
+
+    caution = 0;
+
+    expect(marches()).true;
   });
 
   it("aren't added again to the board a loaded game saved part way through the turn", async (): Promise<void> => {

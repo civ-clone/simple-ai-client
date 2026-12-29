@@ -14,6 +14,7 @@ import {
   exploreSea,
 } from '@civ-clone/base-strategy-explore/lib/Unit/explore';
 import { isFounder, planInvasion, planPassenger, travel } from './overseas';
+import { marchesOn } from '../Player/marchesOn';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 
@@ -99,7 +100,16 @@ export const attackEnemyCity: Mission = (dependencies, memory, unit) => {
     memory,
     unit,
     enemyCitiesToAttack,
-    enemyCitiesToAttack.sort(nearest(unit))
+    // Only those of a player its leader would march on.
+    enemyCitiesToAttack
+      .filter((tile: Tile): boolean => {
+        const city = dependencies.cityRegistry.getByTile(tile);
+
+        return (
+          city === null || marchesOn(dependencies, unit.player(), city.player())
+        );
+      })
+      .sort(nearest(unit))
   );
 };
 

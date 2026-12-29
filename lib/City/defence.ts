@@ -2,6 +2,7 @@
 //  in, up to `defendersKept`, which is never fewer: when the units kept fewer than the city built, cities built a
 //  defender, it walked off, and they built another.
 import { hasTrait } from '@civ-clone/core-unit/traits';
+import HomeGuard from '@civ-clone/base-leader-personality/Rules/Player/HomeGuard';
 import Fortifies from '@civ-clone/base-unit-trait-fortifies/Fortifies';
 import { MartialLaw, Unhappiness } from '@civ-clone/library-city/Yields';
 import City from '@civ-clone/core-city/City';
@@ -12,6 +13,7 @@ import Knowledge, {
   MartialLawPolicy,
 } from '@civ-clone/base-strategy-ai/lib/Knowledge';
 import Unit from '@civ-clone/core-unit/Unit';
+import { product } from '@civ-clone/base-leader-personality/lib/combine';
 import Yield from '@civ-clone/core-yield/Yield';
 import baseYieldOf from '../Unit/unitType';
 
@@ -108,12 +110,31 @@ export const martialLawUnitsWanted = (
   );
 };
 
-// How many defenders `city` builds or buys up to: the ruleset's judgement (`Knowledge`, civ-clone/web-renderer#423).
+// `defenders`, as the leader of `city`'s player would have it (`HomeGuard`, civ-clone/web-renderer#2361): to the nearest
+//  whole one, and never none where one is wanted.
+const asGuarded = (
+  dependencies: Dependencies,
+  city: City,
+  defenders: number
+): number =>
+  defenders <= 0
+    ? defenders
+    : Math.max(
+        1,
+        Math.round(
+          defenders *
+            product(dependencies.ruleRegistry, HomeGuard, city.player())
+        )
+      );
+
+// How many defenders `city` builds or buys up to: the ruleset's judgement (`Knowledge`, civ-clone/web-renderer#423), as
+//  its player's leader would have it.
 export const defendersWanted = (
   dependencies: Dependencies,
   knowledge: Knowledge,
   city: City
-): number => knowledge.defendersWanted(dependencies, city);
+): number =>
+  asGuarded(dependencies, city, knowledge.defendersWanted(dependencies, city));
 
 // How many defenders `city` keeps fortified, and calls idle ones in to: at least as many as it builds.
 export const defendersKept = (
@@ -122,7 +143,7 @@ export const defendersKept = (
   city: City
 ): number =>
   Math.max(
-    knowledge.defendersKept(dependencies, city),
+    asGuarded(dependencies, city, knowledge.defendersKept(dependencies, city)),
     defendersWanted(dependencies, knowledge, city)
   );
 
