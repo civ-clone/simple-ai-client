@@ -30,7 +30,7 @@ const APPROACHES = 3;
 const carriesOut = (unit, action) => {
     const moves = unit.moves().value();
     unit.action(action);
-    return true;
+    return unit.destroyed() || !unit.active() || unit.moves().value() !== moves;
 };
 class Envoys extends AIStrategy_1.default {
     constructor() {
