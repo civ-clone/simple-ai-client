@@ -59,6 +59,7 @@ import BuildItem from '@civ-clone/core-city-build/BuildItem';
 import { Pyramids } from '@civ-clone/civ1-wonder/Wonders';
 import wonderCosts from '@civ-clone/civ1-wonder/Rules/City/build-cost';
 import BronzeWorking from '@civ-clone/base-science-advance-bronzeworking/BronzeWorking';
+import SettlersFirst from '@civ-clone/base-strategy-ai/Rules/SettlersFirst';
 import BuildPriority from '@civ-clone/core-city-build/Rules/BuildPriority';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Effect from '@civ-clone/core-rule/Effect';
@@ -233,6 +234,50 @@ const isUnit = (item: unknown): boolean =>
   Object.prototype.isPrototypeOf.call(Unit, item);
 
 describe('buildItemInCity', (): void => {
+  describe('Settlers first, where the rule set says so (SettlersFirst)', (): void => {
+    // Land to explore, which is what a city builds first otherwise, and a site for Settlers unless `site` is false.
+    const setUpFirst = async ({
+      first,
+      site = true,
+      ...options
+    }: {
+      first: boolean | null;
+      site?: boolean;
+      defended?: boolean;
+      size?: number;
+    }): Promise<unknown> => {
+      const setup = await setUp({ shields: 2, size: 2, ...options });
+
+      setup.targets.landTilesToExplore.push(setup.world.get(3, 0));
+
+      if (site) {
+        setup.targets.goodSitesForCities.push(setup.world.get(3, 4));
+      }
+
+      if (first !== null) {
+        setup.game.rules.register(
+          new SettlersFirst(new Effect((): boolean => first))
+        );
+      }
+
+      return setup.choose();
+    };
+
+    it('should build them before an explorer only where a rule says so, never in Civ1', async (): Promise<void> => {
+      expect(await setUpFirst({ first: true })).equal(Settlers);
+      expect(await setUpFirst({ first: false })).equal(Warrior);
+      expect(await setUpFirst({ first: null })).equal(Warrior);
+    });
+
+    it('should build the defender the city is missing before them', async (): Promise<void> => {
+      expect(await setUpFirst({ first: true, defended: false })).equal(Warrior);
+    });
+
+    it('should not build them in a city of one citizen', async (): Promise<void> => {
+      expect(await setUpFirst({ first: true, size: 1 })).equal(Warrior);
+    });
+  });
+
   describe('explorers (civ-clone/web-renderer#229)', (): void => {
     it('should build an explorer for land a unit from the city could reach', async (): Promise<void> => {
       const setup = await setUp({ shields: 2 });

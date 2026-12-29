@@ -13,6 +13,6 @@ export declare const settlerWork: (
   unit: Unit,
   tile: Tile,
   target: Tile | undefined,
-  { buildIrrigation, buildMine, buildRoad, foundCity }: ActionLookup
+  actions: ActionLookup
 ) => void;
 export default settlerWork;

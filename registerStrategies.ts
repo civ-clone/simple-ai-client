@@ -63,6 +63,7 @@ import WaitForCarrier from './Strategies/Unit/WaitForCarrier';
 import WakeCarrierAircraft from './Strategies/Turn/WakeCarrierAircraft';
 import WorkerTurn from './Strategies/Unit/WorkerTurn';
 import { travelToPathEnd } from './lib/Unit/moveUnit';
+import withCitySites, { enoughWorkersWithout } from './lib/citySites';
 import withFuel from './lib/Unit/fuel';
 import civ1DisorderPolicy from './lib/Civ1/disorder';
 import civ1Knowledge from './lib/Civ1/knowledge';
@@ -86,7 +87,8 @@ export const createStrategies = (
 ): Strategy[] => {
   // Aircraft fuel from base-unit-fuel where a ruleset counts it that way (Civ2); Civ1's own count otherwise.
   const knowledge = withSpaceshipDefence(
-      withFuel(civ1),
+      // City sites as the rule set judges them where it does (Civ2); Civ1's own judgement otherwise.
+      withCitySites(withFuel(civ1)),
       victoryDependencies,
       isCapital
     ),
@@ -125,7 +127,7 @@ export const createStrategies = (
     new SettleHere(dependencies, knowledge),
     new TerrainWork(
       dependencies,
-      knowledge,
+      withCitySites(knowledge, enoughWorkersWithout(civ1TerrainPolicy)),
       civ1TerrainPolicy,
       travelToPathEnd
     ),

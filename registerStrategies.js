@@ -50,6 +50,7 @@ const WaitForCarrier_1 = require("./Strategies/Unit/WaitForCarrier");
 const WakeCarrierAircraft_1 = require("./Strategies/Turn/WakeCarrierAircraft");
 const WorkerTurn_1 = require("./Strategies/Unit/WorkerTurn");
 const moveUnit_1 = require("./lib/Unit/moveUnit");
+const citySites_1 = require("./lib/citySites");
 const fuel_1 = require("./lib/Unit/fuel");
 const disorder_1 = require("./lib/Civ1/disorder");
 const knowledge_1 = require("./lib/Civ1/knowledge");
@@ -66,7 +67,9 @@ const tradeRates_1 = require("./lib/Civ1/tradeRates");
 //  player builds more attackers while it plays for conquest.
 const createStrategies = (dependencies, civ1 = knowledge_1.default, victoryDependencies = (0, VictoryDependencies_1.createVictoryDependencies)(), layoutRegistry = LayoutRegistry_1.instance) => {
     // Aircraft fuel from base-unit-fuel where a ruleset counts it that way (Civ2); Civ1's own count otherwise.
-    const knowledge = (0, spaceRace_1.withSpaceshipDefence)((0, fuel_1.default)(civ1), victoryDependencies, defence_1.isCapital), 
+    const knowledge = (0, spaceRace_1.withSpaceshipDefence)(
+    // City sites as the rule set judges them where it does (Civ2); Civ1's own judgement otherwise.
+    (0, citySites_1.default)((0, fuel_1.default)(civ1)), victoryDependencies, defence_1.isCapital), 
     // What the ship needs comes from the game's requirements; where its ship isn't Civ1's, it plays for space only on the
     //  rule set's own computer players' terms (`rulesPlaySpaceRace`), and otherwise never.
     civ1SpaceRacePolicy = (0, spaceRace_1.createCiv1SpaceRacePolicy)(dependencies.requirementRegistry, undefined, layoutRegistry, dependencies.ruleRegistry), spaceRace = (0, SpaceRacePolicy_1.spaceRaceGoal)(civ1SpaceRacePolicy), conquest = (0, ConquestPolicy_1.conquestGoal)(conquest_1.default), goals = [spaceRace, conquest];
@@ -91,7 +94,7 @@ const createStrategies = (dependencies, civ1 = knowledge_1.default, victoryDepen
         new FoundCapital_1.default(dependencies, knowledge),
         // Where the rule set has Settlers found a city they'd never set out for (Civ1: up against a person's city).
         new SettleHere_1.default(dependencies, knowledge),
-        new TerrainWork_1.default(dependencies, knowledge, terrain_1.civ1TerrainPolicy, moveUnit_1.travelToPathEnd),
+        new TerrainWork_1.default(dependencies, (0, citySites_1.default)(knowledge, (0, citySites_1.enoughWorkersWithout)(terrain_1.civ1TerrainPolicy)), terrain_1.civ1TerrainPolicy, moveUnit_1.travelToPathEnd),
         new WorkerTurn_1.default(dependencies, knowledge),
         // A damaged unit heals before it garrisons, goes on a mission or stands down: only a ruleset that deals damage
         //  (Civ2) ever has one.

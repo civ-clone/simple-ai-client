@@ -10,6 +10,7 @@
 //  the leader's `ArmySize` for the rival it could take on, if any, and only enemies (no peace treaty) give it something
 //  to attack (civ-clone/web-renderer#424). Apart from a missing defender, explorers and Settlers, no unit is started
 //  that would leave the city no shields to spare once it has to support it (civ-clone/web-renderer#229).
+import { settlersFirst } from '@civ-clone/base-strategy-ai/Rules/SettlersFirst';
 import Terraforms from '@civ-clone/base-unit-trait-terraforms/Terraforms';
 import FoundsCities from '@civ-clone/base-unit-trait-founds-cities/FoundsCities';
 import { hasTrait, isA } from '@civ-clone/core-unit/traits';
@@ -613,6 +614,19 @@ export const buildItemInCity = (
           (weighed ? weight(buildItem) : 1),
       });
     };
+
+  // Settlers before anything else but a defender, where the rule set says so (`SettlersFirst`; never in Civ1, which has
+  //  no such rule).
+  if (
+    settlersFirst(dependencies.ruleRegistry, city) &&
+    cityGrowth.size() > 1 &&
+    itemFor(Settlers) !== undefined &&
+    settlersWouldHaveWork(dependencies, player, targets, city)
+  ) {
+    cityBuild.build(Settlers as unknown as typeof Buildable);
+
+    return;
+  }
 
   // Explorers count whether they're exploring or not: a unit out of the player's cities with nothing left that it can
   //  reach to explore is still one more than the player needs. And only land a unit from this city could reach counts:
