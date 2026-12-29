@@ -347,6 +347,26 @@ export const chooseUnit = (
   return best?.UnitType;
 };
 
+// Whether an enemy's unit that can attack is next to `city`.
+const enemyAtCity = (
+  dependencies: Dependencies,
+  player: Player,
+  city: City
+): boolean =>
+  city
+    .tile()
+    .getNeighbours()
+    .some((tile: Tile): boolean =>
+      dependencies.unitRegistry
+        .getByTile(tile)
+        .some(
+          (unit: Unit): boolean =>
+            unit.player() !== player &&
+            unit.attack().value() > 0 &&
+            isEnemy(dependencies, player, unit.player())
+        )
+    );
+
 // Whether `city` should be the one to build the player's next Wonder: none of its cities is building one, and none
 //  produces more.
 const shouldBuildWonder = (
@@ -616,9 +636,10 @@ export const buildItemInCity = (
     };
 
   // Settlers before anything else but a defender, where the rule set says so (`SettlersFirst`; never in Civ1, which has
-  //  no such rule).
+  //  no such rule), but not with an enemy at the city.
   if (
     settlersFirst(dependencies.ruleRegistry, city) &&
+    !enemyAtCity(dependencies, player, city) &&
     cityGrowth.size() > 1 &&
     itemFor(Settlers) !== undefined &&
     settlersWouldHaveWork(dependencies, player, targets, city)

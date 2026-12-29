@@ -20,6 +20,10 @@ export declare const purchases: (
   policy: SpendingPolicy,
   player: Player
 ) => Purchase[];
+export declare const fundProduction: (
+  dependencies: Dependencies,
+  player: Player
+) => number;
 export declare const spendTreasury: (
   dependencies: Dependencies,
   knowledge: Knowledge,

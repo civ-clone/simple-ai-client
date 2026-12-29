@@ -5,6 +5,8 @@ import Memory from '@civ-clone/base-strategy-ai/lib/Memory';
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
+export declare const STUCK_TURNS = 5;
+export declare const AVOID_TURNS = 20;
 export declare const settlerWork: (
   dependencies: Dependencies,
   player: Player,

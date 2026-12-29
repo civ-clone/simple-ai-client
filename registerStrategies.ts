@@ -18,6 +18,7 @@ import {
 } from '@civ-clone/base-strategy-victory/lib/VictoryDependencies';
 import civ1ConquestPolicy, {
   conquestProductionPolicy,
+  givingWayToSpace,
 } from './lib/Civ1/conquest';
 import {
   createCiv1SpaceRacePolicy,
@@ -102,7 +103,10 @@ export const createStrategies = (
     ),
     spaceRace = spaceRaceGoal(civ1SpaceRacePolicy),
     conquest = conquestGoal(civ1ConquestPolicy),
-    goals = [spaceRace, conquest];
+    goals = [spaceRace, conquest],
+    // For the ship and the advances it needs: a campaign doesn't hold them back where the rule set's own computer players
+    //  race for space.
+    shipGoals = [spaceRace, givingWayToSpace(conquest, spaceRace)];
 
   return [
     // `BeforeTurn`, all of them in turn. What the disorder policy notes of the player's cities comes first, before
@@ -158,7 +162,7 @@ export const createStrategies = (
       dependencies,
       knowledge,
       spaceRace,
-      goals,
+      shipGoals,
       civ1SpaceRacePolicy,
       victoryDependencies
     ),
@@ -167,7 +171,12 @@ export const createStrategies = (
         ? conquestProductionPolicy
         : defaultProductionPolicy
     ),
-    new ResearchForGoal(dependencies, knowledge, goals, victoryDependencies),
+    new ResearchForGoal(
+      dependencies,
+      knowledge,
+      shipGoals,
+      victoryDependencies
+    ),
     new ChooseResearch(dependencies, knowledge),
     new ChooseGovernment(dependencies, knowledge),
     // `chooseFromList`.

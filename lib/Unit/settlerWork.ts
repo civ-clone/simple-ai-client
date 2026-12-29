@@ -62,14 +62,14 @@ const byDistance = (memory: Memory, tile: Tile): Tile[] =>
     (a: Tile, b: Tile): number => a.distanceFrom(tile) - b.distanceFrom(tile)
   );
 
-// The first of `candidates` (every site on the board, the nearest first, if not given) that the worker can reach:
+// The first of `candidates`, sites on the board, that the worker can reach:
 //  claimed as its target, with the path to it, and taken off the board. Whether there was one.
 const claimSite = (
   dependencies: Dependencies,
   memory: Memory,
   unit: Unit,
   tile: Tile,
-  candidates: Tile[] = byDistance(memory, tile)
+  candidates: Tile[]
 ): boolean => {
   const sites = memory.targets.goodSitesForCities;
 
@@ -107,6 +107,69 @@ const claimSite = (
   return false;
 };
 
+// How many turns a worker heads for a site without coming nearer before it gives it up, and how many more before it may
+//  choose it again.
+export const STUCK_TURNS = 5;
+export const AVOID_TURNS = 20;
+
+interface Journey {
+  target: Tile;
+  // The fewest tiles it has had left to go, and the turn it first did.
+  left: number;
+  since: number;
+}
+
+// How each worker's way to its site is going, and the sites each gave up, with the turn it may choose them again. Not
+//  saved: a game loaded starts counting afresh, as it does choosing the sites.
+const journeys = new WeakMap<Unit, Journey>(),
+  givenUp = new WeakMap<Unit, Map<Tile, number>>();
+
+const mayChoose = (dependencies: Dependencies, unit: Unit, site: Tile) =>
+  (givenUp.get(unit)?.get(site) ?? 0) <= dependencies.turn.value();
+
+// Whether `unit` has gone `STUCK_TURNS` without coming nearer `target`: another player's units can keep it off a tile on
+//  its way for good, and it would walk to and fro in front of them.
+const isStuck = (
+  dependencies: Dependencies,
+  memory: Memory,
+  unit: Unit,
+  tile: Tile,
+  target: Tile
+): boolean => {
+  const turn = dependencies.turn.value(),
+    left = memory.unitPathData.get(unit)?.length ?? movesBetween(tile, target),
+    journey = journeys.get(unit);
+
+  if (!journey || journey.target !== target || left < journey.left) {
+    journeys.set(unit, { target, left, since: turn });
+
+    return false;
+  }
+
+  return turn - journey.since >= STUCK_TURNS;
+};
+
+// Has `unit` give `target` up for `AVOID_TURNS`, back on the board for another worker.
+const giveUp = (
+  dependencies: Dependencies,
+  memory: Memory,
+  unit: Unit,
+  target: Tile
+): void => {
+  const sites = memory.targets.goodSitesForCities,
+    avoided = givenUp.get(unit) ?? new Map<Tile, number>();
+
+  avoided.set(target, dependencies.turn.value() + AVOID_TURNS);
+  givenUp.set(unit, avoided);
+  journeys.delete(unit);
+  memory.unitTargetData.delete(unit);
+  memory.unitPathData.delete(unit);
+
+  if (!sites.includes(target)) {
+    sites.push(target);
+  }
+};
+
 // How far round itself a worker looks for a better site than the nearest: the tiles a city there would work.
 const LOOKS_ROUND = 2;
 
@@ -120,7 +183,7 @@ const settleFirst = (
   memory: Memory,
   unit: Unit,
   tile: Tile,
-  target: Tile | undefined,
+  heading: Tile | undefined,
   { foundCity }: ActionLookup
 ): boolean => {
   if (!judgesCitySites(dependencies.ruleRegistry)) {
@@ -134,12 +197,20 @@ const settleFirst = (
       return true;
     };
 
+  let target = heading;
+
+  if (target && isStuck(dependencies, memory, unit, tile, target)) {
+    giveUp(dependencies, memory, unit, target);
+    target = undefined;
+  }
+
   // On its way to a site, it still founds one on a tile that's as good.
   if (target && here === null) {
     return true;
   }
 
   const sites = byDistance(memory, tile)
+      .filter((site: Tile): boolean => mayChoose(dependencies, unit, site))
       .map((site: Tile): Site | null => siteAt(dependencies, player, site))
       .filter((site): site is Site => site !== null && site.tile !== tile),
     roomy = sites.filter(({ crowded }) => !crowded),
@@ -218,7 +289,16 @@ export const settlerWork = (
   } else if (buildRoad && knowledge.shouldRoad(dependencies, player, tile)) {
     unit.action(buildRoad);
   } else if (!site && memory.targets.goodSitesForCities.length) {
-    claimSite(dependencies, memory, unit, tile);
+    claimSite(
+      dependencies,
+      memory,
+      unit,
+      tile,
+      // Only ever given up where the rule set judges the sites.
+      byDistance(memory, tile).filter((site: Tile): boolean =>
+        mayChoose(dependencies, unit, site)
+      )
+    );
   }
 };
 

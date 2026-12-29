@@ -27,6 +27,7 @@ import { Monarchy } from '@civ-clone/civ1-government/Governments';
 import Player from '@civ-clone/core-player/Player';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
+import ProductionFunding from '@civ-clone/base-strategy-ai/Rules/ProductionFunding';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import { Production } from '@civ-clone/civ1-world/Yields';
 import SpendTreasury from '../Strategies/City/SpendTreasury';
@@ -358,6 +359,45 @@ describe('spendTreasury (civ-clone/web-renderer#233)', (): void => {
     expect(
       civ1SpendingPolicy.reserve(setup.dependencies, setup.player)
     ).to.equal(50);
+  });
+
+  it('should pay what the rule set says into each city, and buy only a missing defender whole', async (): Promise<void> => {
+    const setup = await setUp(1000),
+      temple = setup.city({ x: 1, item: Temple }),
+      warrior = setup.city({ x: 5, item: Warrior, defended: false }),
+      progress = (city: City): number =>
+        setup.game.cityBuilds.getByCity(city).progress().value(),
+      asked: number[] = [];
+
+    setup.game.rules.register(
+      new ProductionFunding(
+        new Effect((city: City, treasury: PlayerTreasury) => {
+          asked.push(treasury.value());
+
+          return city === temple
+            ? { shields: 7, cost: 5 }
+            : { shields: 0, cost: 0 };
+        })
+      )
+    );
+
+    // The Warrior's 9 left are 22 gold.
+    expect(setup.spend()).to.equal(22 + 5);
+    expect(bought(setup, warrior)).true;
+    expect(progress(temple)).to.equal(8);
+    expect(setup.treasury.value()).to.equal(1000 - 27);
+    // Each city's share is of what's left by then.
+    expect(asked.slice(-2)).to.eql([978, 973]);
+  });
+
+  it('should buy as ever for a player the rule set pays nothing in for', async (): Promise<void> => {
+    const setup = await setUp(1000),
+      city = setup.city({ x: 1, item: Temple });
+
+    setup.game.rules.register(new ProductionFunding(new Effect(() => null)));
+
+    expect(setup.spend()).to.equal(78);
+    expect(bought(setup, city)).true;
   });
 
   it('should spend at the end of the turn, after the trade rates are set', async (): Promise<void> => {
