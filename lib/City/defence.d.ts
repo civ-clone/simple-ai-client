@@ -29,6 +29,12 @@ export declare const martialLawUnitsIn: (
   city: City,
   yields?: Yield[]
 ) => Unit[];
+export declare const isShortOfDefenders: (
+  dependencies: Dependencies,
+  knowledge: Knowledge,
+  city: City,
+  than?: number
+) => boolean;
 export declare const wantsDefender: (
   dependencies: Dependencies,
   knowledge: Knowledge,

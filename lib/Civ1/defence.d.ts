@@ -8,7 +8,8 @@ export declare const threatened: (
 ) => boolean;
 export declare const attackersNear: (
   dependencies: Dependencies,
-  city: City
+  city: City,
+  most?: number
 ) => number;
 export declare const isCapital: (
   dependencies: Dependencies,

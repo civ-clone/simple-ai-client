@@ -132,6 +132,10 @@ import wakeCarrierAircraft from './lib/Turn/wakeCarrierAircraft';
 // For its `ChoiceMetaDataMap` entry, which `chooseFromList` and its callers rely on.
 import './lib/Diplomacy/negotiate';
 
+// How many actions a turn allows for each unit and city, over the base client's limit: a unit with moves to spare is
+//  asked again after each one.
+const ACTIONS_EACH = 3;
+
 // Civ1: the computer player. A `StrategyAIClient`, so each turn is the game's strategies at work: `registerStrategies`
 //  registers the Civ1 pack (`Strategies/`), and any other plugin's strategies play alongside. What stays here is what
 //  the turn loop can't express as a strategy: Civ1's handling of failed, unhandled and runaway actions, and the hooks
@@ -313,6 +317,21 @@ export class SimpleAIClient extends StrategyAIClient {
     skipUnit(this._dependencies, item);
 
     return true;
+  }
+
+  // The limit is there to stop a turn that goes round for ever, so it grows with what the player has to give orders to. A
+  //  Civ2 Fundamentalist can have over 1,000 units, and with a fixed limit of 1,000 the rest of them, and the cities
+  //  after them, did nothing (civ-clone/web-renderer#2493).
+  protected actionLimit(): number {
+    const { cityRegistry, unitRegistry } = this._dependencies,
+      player = this.player();
+
+    return (
+      super.actionLimit() +
+      ACTIONS_EACH *
+        (unitRegistry.getByPlayer(player).length +
+          cityRegistry.getByPlayer(player).length)
+    );
   }
 
   // TODO: Remove this when it's working as expected

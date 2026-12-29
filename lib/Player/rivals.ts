@@ -43,7 +43,8 @@ export const confidentPower = (
   power * product(dependencies.ruleRegistry, AttackConfidence, player, other);
 
 // Whether `player`'s power, as its leader sees it against `other`'s (`confidentPower`), is more than `power`. It stops
-//  counting `player`'s units once they're enough, as no unit takes power away.
+//  counting `player`'s units once they're enough, so a `MilitaryStrength` rule must never give a unit less than none:
+//  one that took power away would be missed when it came later in the count.
 export const hasPowerOver = (
   dependencies: Dependencies,
   player: Player,

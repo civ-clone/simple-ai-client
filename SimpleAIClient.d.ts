@@ -76,6 +76,7 @@ export declare class SimpleAIClient extends StrategyAIClient {
     action: MandatoryPlayerAction,
     error: unknown
   ): boolean;
+  protected actionLimit(): number;
   protected actionLimitReached(action: MandatoryPlayerAction): void;
   protected unhandledAction(action: MandatoryPlayerAction): void;
   private buildItemInCity;

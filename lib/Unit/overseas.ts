@@ -12,7 +12,7 @@ import { isA } from '@civ-clone/core-unit/traits';
 import { Embark } from '@civ-clone/library-unit/Actions';
 import { Land, NavalTransport } from '@civ-clone/library-unit/Types';
 import { isFerry, isFerryType } from './carriesUnits';
-import { defendersIn, defendersKept, isDefender } from '../City/defence';
+import { isDefender, isShortOfDefenders } from '../City/defence';
 import { hasPowerOver, isEnemy, powerOf, rivalOf } from '../Player/rivals';
 import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/AttackConfidence';
 import { militaryStrength } from '@civ-clone/core-power/lib/strength';
@@ -458,18 +458,19 @@ export const isPassenger = (memory: Memory, unit: Unit): boolean =>
 export const originOf = (memory: Memory, unit: Unit): Set<Tile> | null =>
   overseasStateFor(memory).origins.get(unit) ?? null;
 
-// The player's cities that are short of the defenders they keep, wherever they are.
+// The player's cities that are short of the defenders they keep, wherever they are, or of those `isCandidate` picks.
 export const citiesShortOfDefenders = (
   dependencies: Dependencies,
   knowledge: Knowledge,
-  player: Player
+  player: Player,
+  isCandidate: (tile: Tile) => boolean = (): boolean => true
 ): Tile[] =>
   dependencies.cityRegistry
     .getByPlayer(player)
     .filter(
       (city: City): boolean =>
-        defendersIn(dependencies, city).length <
-        defendersKept(dependencies, knowledge, city)
+        isCandidate(city.tile()) &&
+        isShortOfDefenders(dependencies, knowledge, city)
     )
     .map((city: City): Tile => city.tile());
 
@@ -508,17 +509,29 @@ export const planGarrison = (
   player: Player,
   memory: Memory,
   unit: Unit
-): Passenger | null =>
-  isDefender(unit)
-    ? planPassenger(
-        dependencies,
-        player,
-        memory,
-        unit,
-        'garrison',
-        citiesShortOfDefenders(dependencies, knowledge, player)
-      )
-    : null;
+): Passenger | null => {
+  if (!canTravel(unit) || !isDefender(unit)) {
+    return null;
+  }
+
+  // Only a city on another landmass can be a new target, so the rest aren't looked at, but for the one it's going to.
+  const home = landmassOf(dependencies, unit.tile()),
+    going = overseasStateFor(memory).passengers.get(unit)?.target;
+
+  return planPassenger(
+    dependencies,
+    player,
+    memory,
+    unit,
+    'garrison',
+    citiesShortOfDefenders(
+      dependencies,
+      knowledge,
+      player,
+      (tile: Tile): boolean => tile === going || !home.has(tile)
+    )
+  );
+};
 
 // An attacker: a land unit with more attack than defence, not a worker.
 const isInvader = (unit: Unit): boolean =>
