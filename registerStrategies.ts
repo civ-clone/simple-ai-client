@@ -58,6 +58,7 @@ import Strategy from '@civ-clone/core-strategy/Strategy';
 import SurveyTargets from './Strategies/Turn/SurveyTargets';
 import SettleHere from './Strategies/Unit/SettleHere';
 import TerrainWork from '@civ-clone/base-strategy-terrain-work/Strategies/Unit/TerrainWork';
+import terrainWork from '@civ-clone/base-strategy-terrain-work/lib/Unit/terrainWork';
 import TradeRates from './Strategies/Turn/TradeRates';
 import UnloadTransport from './Strategies/Unit/UnloadTransport';
 import WaitForCarrier from './Strategies/Unit/WaitForCarrier';
@@ -135,7 +136,17 @@ export const createStrategies = (
       civ1TerrainPolicy,
       travelToPathEnd
     ),
-    new WorkerTurn(dependencies, knowledge),
+    new WorkerTurn(dependencies, knowledge, (player, memory, unit, actions) =>
+      terrainWork(
+        dependencies,
+        player,
+        memory,
+        civ1TerrainPolicy,
+        unit,
+        actions,
+        () => travelToPathEnd(dependencies, player, memory, knowledge, unit)
+      )
+    ),
     // A damaged unit heals before it garrisons, goes on a mission or stands down: only a ruleset that deals damage
     //  (Civ2) ever has one.
     new RetreatToHeal(dependencies, knowledge),

@@ -18,6 +18,7 @@
 //
 // As in v474.05 (OpenCivOne `CityWorker.cs`, where the AI buys only into a build with shields in it already), nothing
 //  is bought before the city has put a shield into it: the ruleset charges double for a build not yet started.
+import isFunded from './isFunded';
 import { hasTrait } from '@civ-clone/core-unit/traits';
 import Terraforms from '@civ-clone/base-unit-trait-terraforms/Terraforms';
 import BuildItem from '@civ-clone/core-city-build/BuildItem';
@@ -196,16 +197,8 @@ export const purchases = (
     );
 };
 
-// Whether the rule set funds what `city` builds, so that it's bought whole only to defend the city.
-const isFunded = (dependencies: Dependencies, city: City): boolean =>
-  dependencies.playerTreasuryRegistry
-    .getByPlayer(city.player())
-    .some(
-      (treasury: PlayerTreasury): boolean =>
-        productionFunding(dependencies.ruleRegistry, city, treasury) !== null
-    );
-
-// Pays into what each of the player's cities is building what the rule set says, if it says. Returns what was spent.
+// Pays into what each of the player's cities is building what the rule set says, if it says, or takes out what it has too
+//  many of. Returns what was spent, less what was paid back.
 export const fundProduction = (
   dependencies: Dependencies,
   player: Player
@@ -226,7 +219,7 @@ export const fundProduction = (
           treasury
         );
 
-        if (funding === null || !(funding.shields > 0)) {
+        if (funding === null || !funding.shields) {
           return;
         }
 

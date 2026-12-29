@@ -390,6 +390,21 @@ describe('spendTreasury (civ-clone/web-renderer#233)', (): void => {
     expect(asked.slice(-2)).to.eql([978, 973]);
   });
 
+  it('should take out what a build has too many of, and be paid for it', async (): Promise<void> => {
+    const setup = await setUp(500),
+      city = setup.city({ x: 1, item: Temple }),
+      cityBuild = setup.game.cityBuilds.getByCity(city);
+
+    cityBuild.add(new Yield(391));
+    setup.game.rules.register(
+      new ProductionFunding(new Effect(() => ({ shields: -342, cost: -330 })))
+    );
+
+    expect(setup.spend()).to.equal(-330);
+    expect(cityBuild.progress().value()).to.equal(50);
+    expect(setup.treasury.value()).to.equal(830);
+  });
+
   it('should buy as ever for a player the rule set pays nothing in for', async (): Promise<void> => {
     const setup = await setUp(1000),
       city = setup.city({ x: 1, item: Temple });

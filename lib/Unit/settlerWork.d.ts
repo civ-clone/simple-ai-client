@@ -7,6 +7,12 @@ import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 export declare const STUCK_TURNS = 5;
 export declare const AVOID_TURNS = 20;
+export declare const BOXED_IN_AFTER = 3;
+export declare const isBoxedIn: (
+  dependencies: Dependencies,
+  memory: Memory,
+  unit: Unit
+) => boolean;
 export declare const settlerWork: (
   dependencies: Dependencies,
   player: Player,

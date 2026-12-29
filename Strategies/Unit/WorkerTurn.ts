@@ -5,7 +5,12 @@
 import Terraforms from '@civ-clone/base-unit-trait-terraforms/Terraforms';
 import FoundsCities from '@civ-clone/base-unit-trait-founds-cities/FoundsCities';
 import moveUnit, { hasStepWorthTaking } from '../../lib/Unit/moveUnit';
+import { ActionLookup } from '@civ-clone/base-strategy-ai/lib/actionLookup';
 import AIStrategy from '@civ-clone/base-strategy-ai/Strategies/lib/AIStrategy';
+import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
+import Knowledge from '@civ-clone/base-strategy-ai/lib/Knowledge';
+import Memory from '@civ-clone/base-strategy-ai/lib/Memory';
+import Player from '@civ-clone/core-player/Player';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import Unit from '@civ-clone/core-unit/Unit';
 import idleWorker from '../../lib/Unit/idleWorker';
@@ -14,10 +19,30 @@ import {
   settlesOverseas,
   travel,
 } from '../../lib/Unit/overseas';
-import settlerWork from '../../lib/Unit/settlerWork';
+import settlerWork, { isBoxedIn } from '../../lib/Unit/settlerWork';
 import unitTurnContextFor from '@civ-clone/base-strategy-ai/Strategies/lib/unitTurnContextFor';
 
+// Takes or carries on with a terrain job, whatever city sites there are. Whether there was one.
+export type TakeTerrainJob = (
+  player: Player,
+  memory: Memory,
+  unit: Unit,
+  actions: ActionLookup
+) => Promise<boolean>;
+
 export class WorkerTurn extends AIStrategy {
+  private _takeTerrainJob: TakeTerrainJob | null;
+
+  constructor(
+    dependencies: Dependencies,
+    knowledge: Knowledge,
+    takeTerrainJob: TakeTerrainJob | null = null
+  ) {
+    super(dependencies, knowledge);
+
+    this._takeTerrainJob = takeTerrainJob;
+  }
+
   // A unit that `FoundsCities` or `Terraforms`.
   handles(action: PlayerAction): boolean {
     const value = action.value();
@@ -83,6 +108,28 @@ export class WorkerTurn extends AIStrategy {
         foundCity,
       }
     );
+
+    // Shut in where it is, with no way to any site (`isBoxedIn`): it works the land, or joins a city or waits in one, until
+    //  it may try again. `TerrainWork` leaves a worker with a site in reach to go to it.
+    if (
+      !unit.destroyed() &&
+      unit.active() &&
+      unit.moves().value() >= 0.1 &&
+      isBoxedIn(this.dependencies(), memory, unit)
+    ) {
+      if (!(await this._takeTerrainJob?.(player, memory, unit, actions))) {
+        await idleWorker(
+          this.dependencies(),
+          player,
+          memory,
+          this.knowledge(),
+          unit,
+          actions
+        );
+      }
+
+      return true;
+    }
 
     // `TerrainWork` has found it no terrain job, and `settlerWork` no site and nothing to do where it stands.
     if (

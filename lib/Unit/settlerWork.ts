@@ -48,6 +48,7 @@ const siteToKeep = (
     }
   }
 
+  memory.siteJourneys.delete(unit);
   memory.unitTargetData.delete(unit);
 
   if (memory.unitPathData.get(unit)?.end() === target) {
@@ -111,6 +112,9 @@ const claimSite = (
 //  choose it again.
 export const STUCK_TURNS = 5;
 export const AVOID_TURNS = 20;
+// How many sites a worker gives up near one place before it does other work for `AVOID_TURNS`, and again after each it
+//  gives up there from then on.
+export const BOXED_IN_AFTER = 3;
 
 // Whether `unit` hasn't lately given `site` up. A game loaded starts counting afresh, as it does choosing the sites.
 const mayChoose = (
@@ -134,8 +138,20 @@ const isStuck = (
     left = memory.unitPathData.get(unit)?.length ?? movesBetween(tile, target),
     journey = memory.siteJourneys.get(unit);
 
-  if (!journey || journey.target !== target || left < journey.left) {
-    memory.siteJourneys.set(unit, { target, left, since: turn });
+  // A longer way than any yet, as round what has come in between, is begun afresh; one gone to and fro on isn't.
+  if (
+    !journey ||
+    journey.target !== target ||
+    left < journey.left ||
+    left > journey.longest
+  ) {
+    memory.siteJourneys.set(unit, {
+      target,
+      left,
+      longest:
+        journey?.target === target ? Math.max(journey.longest, left) : left,
+      since: turn,
+    });
 
     return false;
   }
@@ -143,17 +159,39 @@ const isStuck = (
   return turn - journey.since >= STUCK_TURNS;
 };
 
+// How far round itself a worker looks for a better site than the nearest: the tiles a city there would work.
+const LOOKS_ROUND = 2;
+
+// Whether `unit` has given up so many sites from where it is that it does other work for now: it's the unit that's shut
+//  in, and any other site would go the same way.
+export const isBoxedIn = (
+  dependencies: Dependencies,
+  memory: Memory,
+  unit: Unit
+): boolean =>
+  (memory.boxedIn.get(unit)?.until ?? 0) > dependencies.turn.value();
+
 // Has `unit` give `target` up for `AVOID_TURNS`, back on the board for another worker.
 const giveUp = (
   dependencies: Dependencies,
   memory: Memory,
   unit: Unit,
+  tile: Tile,
   target: Tile
 ): void => {
-  const sites = memory.targets.goodSitesForCities,
+  const turn = dependencies.turn.value(),
+    sites = memory.targets.goodSitesForCities,
+    boxed = memory.boxedIn.get(unit),
+    near = boxed !== undefined && movesBetween(boxed.tile, tile) <= LOOKS_ROUND,
+    times = near ? boxed.times + 1 : 1,
     avoided = memory.sitesGivenUp.get(unit) ?? new Map<Tile, number>();
 
-  avoided.set(target, dependencies.turn.value() + AVOID_TURNS);
+  memory.boxedIn.set(unit, {
+    tile: near ? boxed.tile : tile,
+    times,
+    until: times >= BOXED_IN_AFTER ? turn + AVOID_TURNS : 0,
+  });
+  avoided.set(target, turn + AVOID_TURNS);
   memory.sitesGivenUp.set(unit, avoided);
   memory.siteJourneys.delete(unit);
   memory.unitTargetData.delete(unit);
@@ -163,9 +201,6 @@ const giveUp = (
     sites.push(target);
   }
 };
-
-// How far round itself a worker looks for a better site than the nearest: the tiles a city there would work.
-const LOOKS_ROUND = 2;
 
 // Where the rule set judges city sites (`CitySite`, Civ2's), a worker goes to one before it works the land: it founds a
 //  city where it stands unless there's a better site close by, and otherwise heads for a site, the best of those close
@@ -194,8 +229,12 @@ const settleFirst = (
   let target = heading;
 
   if (target && isStuck(dependencies, memory, unit, tile, target)) {
-    giveUp(dependencies, memory, unit, target);
+    giveUp(dependencies, memory, unit, tile, target);
     target = undefined;
+  }
+
+  if (isBoxedIn(dependencies, memory, unit)) {
+    return here !== null && settle();
   }
 
   // On its way to a site, it still founds one on a tile that's as good.
@@ -284,7 +323,11 @@ export const settlerWork = (
     unit.action(buildMine);
   } else if (buildRoad && knowledge.shouldRoad(dependencies, player, tile)) {
     unit.action(buildRoad);
-  } else if (!site && memory.targets.goodSitesForCities.length) {
+  } else if (
+    !site &&
+    memory.targets.goodSitesForCities.length &&
+    !isBoxedIn(dependencies, memory, unit)
+  ) {
     claimSite(
       dependencies,
       memory,

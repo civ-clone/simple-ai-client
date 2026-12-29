@@ -9,6 +9,7 @@
 //  growth rules) only places citizens who have no job, and a city that shrinks loses its specialists first. So a city
 //  calmed here is still calm when the engine checks, unless something else changes first: an enemy stands on a tile
 //  it works, or it loses a unit. A city that will grow at that turn start is calmed for the size it will be.
+import isFunded from './isFunded';
 import {
   Food,
   Production,
@@ -445,7 +446,9 @@ export const preventDisorder = (
 
     if (
       policy.wasInDisorder(dependencies, city) &&
-      buildToCalm(dependencies, city, policy.calmingImprovements) !== null
+      buildToCalm(dependencies, city, policy.calmingImprovements) !== null &&
+      // Where the rule set pays into each city's build, that's what a city in disorder gets.
+      !isFunded(dependencies, city)
     ) {
       hurry(dependencies, player, city, policy.purchaseShare);
     }

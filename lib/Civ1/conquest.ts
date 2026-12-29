@@ -21,6 +21,8 @@
 //  whose player has a ship in flight is the target as soon as there's one on a landmass where the player has a city,
 //  and conquest weighs `CONQUEST_WEIGHT` while it is: taking the capital loses the ship (as `ai_spaceship_race_behind`
 //  turns the original's computer players on a ship in flight). Civ1's own space race is left as v474.05 plays it.
+//  Nor does winning a war hold back their own ships there: `givingWayToSpace` is the conquest as the strategies that
+//  build and research for a ship weigh it.
 import {
   Automobile,
   HorsebackRiding,

@@ -13,7 +13,12 @@ import { Roman } from '@civ-clone/civ1-civilization/Civilizations';
 import { Settlers } from '@civ-clone/civ1-unit/Units';
 import TerrainWorkersWanted from '@civ-clone/base-strategy-ai/Rules/TerrainWorkersWanted';
 import Tile from '@civ-clone/core-world/Tile';
-import { STUCK_TURNS } from '../lib/Unit/settlerWork';
+import {
+  AVOID_TURNS,
+  BOXED_IN_AFTER,
+  STUCK_TURNS,
+  isBoxedIn,
+} from '../lib/Unit/settlerWork';
 import { civ1TerrainPolicy } from '../lib/Civ1/terrain';
 import { expect } from 'chai';
 
@@ -249,5 +254,60 @@ describe('city sites a rule set judges (CitySite)', (): void => {
         .slice(1)
         .map((city) => at(city as any))
     ).deep.equal(['3,4']);
+  });
+
+  it('should work the land for a while once it has given up site after site from one place', async (): Promise<void> => {
+    const setup = await setUp({
+        '6,2': roomy(15),
+        '6,4': roomy(14),
+        '7,1': roomy(13),
+        '8,3': roomy(12),
+      }),
+      settlers = setup.addUnit(Settlers, 3, 2, setup.game.cities.entries()[0]),
+      memory = setup.dependencies.memoryRegistry.memoryFor(setup.player),
+      boxedIn = (): boolean => isBoxedIn(setup.dependencies, memory, settlers),
+      before = roads(setup),
+      turnBack = (): void => {
+        if (!boxedIn()) {
+          settlers.setTile(setup.world.get(3, 2));
+        }
+      };
+
+    let turns = 0;
+
+    while (!boxedIn() && turns++ < 2 * STUCK_TURNS * BOXED_IN_AFTER) {
+      await setup.takeTurns(1, turnBack);
+    }
+
+    expect(boxedIn()).true;
+    expect(memory.sitesGivenUp.get(settlers)?.size).equal(BOXED_IN_AFTER);
+
+    await setup.takeTurns(AVOID_TURNS / 2, turnBack);
+
+    // It has built roads, and gone for no site, though there's a fourth it hasn't tried.
+    expect(memory.unitTargetData.has(settlers)).false;
+    expect(roads(setup)).greaterThan(before);
+    expect(setup.game.cities.entries().length).equal(1);
+  });
+
+  it('should not take a longer way round for being stuck, nor count what came of a site before', async (): Promise<void> => {
+    const setup = await setUp({ '9,2': roomy(15) }),
+      settlers = setup.addUnit(Settlers, 2, 2, setup.game.cities.entries()[0]),
+      memory = setup.dependencies.memoryRegistry.memoryFor(setup.player),
+      target = setup.world.get(9, 2);
+
+    memory.unitTargetData.set(settlers, target);
+    // It was nearer once, before its way was shut.
+    memory.siteJourneys.set(settlers, {
+      target,
+      left: 2,
+      longest: 3,
+      since: setup.game.turn.value() - STUCK_TURNS,
+    });
+
+    await setup.takeTurns(1);
+
+    expect(memory.sitesGivenUp.has(settlers)).false;
+    expect(memory.unitTargetData.get(settlers)).equal(target);
   });
 });

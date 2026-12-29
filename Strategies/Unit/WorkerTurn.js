@@ -15,6 +15,10 @@ const overseas_1 = require("../../lib/Unit/overseas");
 const settlerWork_1 = require("../../lib/Unit/settlerWork");
 const unitTurnContextFor_1 = require("@civ-clone/base-strategy-ai/Strategies/lib/unitTurnContextFor");
 class WorkerTurn extends AIStrategy_1.default {
+    constructor(dependencies, knowledge, takeTerrainJob = null) {
+        super(dependencies, knowledge);
+        this._takeTerrainJob = takeTerrainJob;
+    }
     // A unit that `FoundsCities` or `Terraforms`.
     handles(action) {
         const value = action.value();
@@ -22,6 +26,7 @@ class WorkerTurn extends AIStrategy_1.default {
             (value.hasTrait(FoundsCities_1.default) || value.hasTrait(Terraforms_1.default)));
     }
     async attempt(action) {
+        var _a;
         const player = action.player(), unit = action.value(), memory = this.memoryFor(player), { actions, target, tile } = (0, unitTurnContextFor_1.default)(this.dependencies(), action), { buildIrrigation, buildMine, buildRoad, foundCity } = actions;
         // One of the founders its leader sends overseas before home is full, with no site of its own yet:
         //  it goes for one overseas, if there is one it could be ferried to (`lib/Unit/overseas`, civ-clone/web-renderer#374).
@@ -41,6 +46,17 @@ class WorkerTurn extends AIStrategy_1.default {
             buildRoad,
             foundCity,
         });
+        // Shut in where it is, with no way to any site (`isBoxedIn`): it works the land, or joins a city or waits in one, until
+        //  it may try again. `TerrainWork` leaves a worker with a site in reach to go to it.
+        if (!unit.destroyed() &&
+            unit.active() &&
+            unit.moves().value() >= 0.1 &&
+            (0, settlerWork_1.isBoxedIn)(this.dependencies(), memory, unit)) {
+            if (!(await ((_a = this._takeTerrainJob) === null || _a === void 0 ? void 0 : _a.call(this, player, memory, unit, actions)))) {
+                await (0, idleWorker_1.default)(this.dependencies(), player, memory, this.knowledge(), unit, actions);
+            }
+            return true;
+        }
         // `TerrainWork` has found it no terrain job, and `settlerWork` no site and nothing to do where it stands.
         if (!unit.destroyed() &&
             unit.active() &&
