@@ -1279,6 +1279,37 @@ describe('SimpleAIClient', (): void => {
     unitRegistry.unregister(...unitRegistry.getByPlayer(player));
   });
 
+  it('should give every unit its orders, however many it has (civ-clone/web-renderer#2493)', async (): Promise<void> => {
+    const [client] = await createClients(),
+      // Nothing to explore, defend or attack.
+      world = await simpleWorldLoader('4O1G4O', 3, 3),
+      player = client.player(),
+      units = Array.from(
+        { length: 1100 },
+        (): Unit => new Warrior(null, player, world.get(1, 1), ruleRegistry)
+      ),
+      consoleLog = console.log;
+
+    let logged = 0;
+
+    // The action limit logs the unit it stopped at.
+    console.log = () => logged++;
+
+    try {
+      await takeTurns(client);
+    } finally {
+      console.log = consoleLog;
+    }
+
+    expect(units.filter((unit: Unit): boolean => unit.active())).length(0);
+    expect(logged).equal(0);
+
+    clientRegistry.unregister(client);
+    currentPlayerRegistry.unregister(player);
+    playerRegistry.unregister(player);
+    unitRegistry.unregister(...unitRegistry.getByPlayer(player));
+  });
+
   it("should keep moving its other units when one unit's move throws", async (): Promise<void> => {
     const [client] = await createClients(),
       world = await simpleWorldLoader('400G', 20, 20),

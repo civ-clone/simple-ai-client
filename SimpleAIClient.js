@@ -48,6 +48,9 @@ const unitDestroyed_1 = require("./lib/Events/unitDestroyed");
 const wakeCarrierAircraft_1 = require("./lib/Turn/wakeCarrierAircraft");
 // For its `ChoiceMetaDataMap` entry, which `chooseFromList` and its callers rely on.
 require("./lib/Diplomacy/negotiate");
+// How many actions a turn allows for each unit and city, over the base client's limit: a unit with moves to spare is
+//  asked again after each one.
+const ACTIONS_EACH = 3;
 // Civ1: the computer player. A `StrategyAIClient`, so each turn is the game's strategies at work: `registerStrategies`
 //  registers the Civ1 pack (`Strategies/`), and any other plugin's strategies play alongside. What stays here is what
 //  the turn loop can't express as a strategy: Civ1's handling of failed, unhandled and runaway actions, and the hooks
@@ -98,6 +101,8 @@ class SimpleAIClient extends StrategyAIClient_1.default {
         // same name cannot express.
         super(player, strategyRegistry, randomNumberGenerator);
         this._knowledge = knowledge_1.default;
+        // How many actions this turn allows over the base client's limit.
+        this._extraActions = 0;
         this._strategies = strategyRegistry;
         // The city improvement, requirement, specialist, trade rate and trait registries aren't arguments, so that callers
         //  passing the others by position (the arena looks for `strategyRegistry`'s) are unaffected. Only the strategies use
@@ -158,6 +163,21 @@ class SimpleAIClient extends StrategyAIClient_1.default {
         console.error(`SimpleAIClient: ${item.constructor.name} ${item.id()} couldn't act and was skipped this turn:`, error);
         (0, orders_1.skipUnit)(this._dependencies, item);
         return true;
+    }
+    // The limit is there to stop a turn that goes round for ever, so it grows with what the player has to give orders to. A
+    //  Civ2 Fundamentalist can have over 1,000 units, and with a fixed limit of 1,000 the rest of them, and the cities
+    //  after them, did nothing (civ-clone/web-renderer#2493).
+    actionLimit() {
+        return super.actionLimit() + this._extraActions;
+    }
+    // Counted once, as the turn starts: units lost during it have had their actions, so they still count.
+    takeTurn() {
+        const { cityRegistry, unitRegistry } = this._dependencies, player = this.player();
+        this._extraActions =
+            ACTIONS_EACH *
+                (unitRegistry.getByPlayer(player).length +
+                    cityRegistry.getByPlayer(player).length);
+        return super.takeTurn();
     }
     // TODO: Remove this when it's working as expected
     actionLimitReached(action) {

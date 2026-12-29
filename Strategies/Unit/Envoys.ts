@@ -12,7 +12,7 @@ import {
   isEnvoy,
   isTrader,
   knownCitiesOn,
-  missionFor,
+  missionsFor,
   missionTarget,
   refuseTarget,
   refusedTarget,
@@ -46,6 +46,17 @@ const APPROACHES = 3;
 
 // The ruleset's mission choice for one attempt: asked at most once for each city, as the ruleset's choice may draw.
 type Choices = Map<City, string | undefined>;
+
+// Has `unit` take `action`, and returns whether it came to anything. One that's refused leaves the unit as it was, with
+//  its moves (an incited revolt its player can't pay for): taken as done, the unit was handed back with the same
+//  choice to make until the turn's action limit (civ-clone/web-renderer#1125).
+const carriesOut = (unit: Unit, action: Action): boolean => {
+  const moves = unit.moves().value();
+
+  unit.action(action);
+
+  return unit.destroyed() || !unit.active() || unit.moves().value() !== moves;
+};
 
 export class Envoys extends AIStrategy {
   // Where each unit is going: kept until it gets there, or the city is gone or no longer a target.
@@ -104,7 +115,7 @@ export class Envoys extends AIStrategy {
 
   // The route or mission `unit` carries out on a city beside it: its target, or from a ship, for a Caravan, a city worth
   //  as much (`#worthFromShip`). Returns whether it took one; `offeredNothing` is told when it stood beside its target
-  //  and nothing there was on offer.
+  //  and nothing there was on offer, or all of it was refused.
   #actBeside(
     player: Player,
     unit: Unit,
@@ -129,10 +140,12 @@ export class Envoys extends AIStrategy {
 
       const offered = unit.actions(tile);
 
-      let action: Action | null;
+      let actions: Action[];
 
       if (trader) {
-        action = routeFor(offered);
+        const route = routeFor(offered);
+
+        actions = route ? [route] : [];
       } else {
         if (!choices.has(city)) {
           choices.set(
@@ -141,7 +154,7 @@ export class Envoys extends AIStrategy {
           );
         }
 
-        action = missionFor(
+        actions = missionsFor(
           dependencies,
           unit,
           city,
@@ -150,7 +163,9 @@ export class Envoys extends AIStrategy {
         );
       }
 
-      if (action === null) {
+      if (
+        !actions.some((action: Action): boolean => carriesOut(unit, action))
+      ) {
         if (city === target) {
           offeredNothing(city);
         }
@@ -159,7 +174,6 @@ export class Envoys extends AIStrategy {
       }
 
       this.#targets.delete(unit);
-      unit.action(action);
 
       return true;
     }

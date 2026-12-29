@@ -69,12 +69,19 @@ export declare const missionTarget: (
   unit: Unit,
   candidates?: City[]
 ) => City | null;
-export declare const missionFor: (
+export declare const missionsFor: (
   dependencies: Dependencies,
   unit: Unit,
   city: City,
   offered: Action[],
   choose?: () => string | undefined
+) => Action[];
+export declare const missionFor: (
+  dependencies: Dependencies,
+  unit: Unit,
+  city: City,
+  offered: Action[],
+  choose?: (() => string | undefined) | undefined
 ) => Action | null;
 export declare const routeFor: (offered: Action[]) => Action | null;
 export declare const isCovert: (

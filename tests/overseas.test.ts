@@ -813,6 +813,29 @@ describe('overseas (civ-clone/web-renderer#211, #374)', (): void => {
       ).null;
     });
 
+    it('drops its plan for a city, and makes no other, once the rival there is too strong (#2493)', async (): Promise<void> => {
+      const { city, dependencies, enemy, game, memory, player, world } =
+          await withEnemy(),
+        [going, staying] = [0, 1].map(
+          (y: number): Unit =>
+            new Horseman(null, player, world.get(1, y), game.rules)
+        );
+
+      expect(
+        planInvasion(dependencies, player, memory, going)?.target ===
+          city.tile()
+      ).true;
+
+      // It's still the player's rival this turn, as that's settled once a turn, but not a weak one.
+      for (let i = 0; i < 6; i++) {
+        new Warrior(city, enemy, city.tile(), game.rules);
+      }
+
+      expect(planInvasion(dependencies, player, memory, going)).null;
+      expect(overseasStateFor(memory).passengers.has(going)).false;
+      expect(planInvasion(dependencies, player, memory, staying)).null;
+    });
+
     it('targets no destroyed city (#1163)', async (): Promise<void> => {
       const { city, dependencies, enemy, game, memory, player, world } =
           await withEnemy(),

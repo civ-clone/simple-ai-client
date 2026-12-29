@@ -136,14 +136,47 @@ export const martialLawUnitsIn = (
     .filter((cityYield: Yield): boolean => cityYield instanceof MartialLaw)
     .map((cityYield: Yield): Unit => (cityYield as MartialLaw).unit());
 
+// Whether `city` has at least `count` units that could defend it, counting no further: whether a unit could is asked of
+//  the rules, and a big player's cities can hold dozens (civ-clone/web-renderer#2493).
+const hasDefenders = (
+  dependencies: Dependencies,
+  city: City,
+  count: number
+): boolean => {
+  let found = 0;
+
+  return (
+    count <= 0 ||
+    dependencies.unitRegistry
+      .getByTile(city.tile())
+      .some((unit: Unit): boolean => isDefender(unit) && ++found >= count)
+  );
+};
+
+// Whether `city` is short of the defenders it keeps by more than `than`.
+export const isShortOfDefenders = (
+  dependencies: Dependencies,
+  knowledge: Knowledge,
+  city: City,
+  than: number = 0
+): boolean =>
+  !hasDefenders(
+    dependencies,
+    city,
+    defendersKept(dependencies, knowledge, city) - than
+  );
+
 // Whether `city` wants another defender in it.
 export const wantsDefender = (
   dependencies: Dependencies,
   knowledge: Knowledge,
   city: City
 ): boolean =>
-  defendersIn(dependencies, city).length <
-  defendersWanted(dependencies, knowledge, city);
+  !hasDefenders(
+    dependencies,
+    city,
+    defendersWanted(dependencies, knowledge, city)
+  );
 
 // Whether `city` wants another unit in it for martial law to use.
 export const wantsMartialLawUnit = (

@@ -40,7 +40,8 @@ export declare const planPassenger: (
   memory: Memory,
   unit: Unit,
   role: Role,
-  candidates: Tile[]
+  candidates: Tile[],
+  isWorthIt?: (target: Tile) => boolean
 ) => Passenger | null;
 export declare const dropPassenger: (memory: Memory, unit: Unit) => void;
 export declare const travel: (
@@ -82,7 +83,8 @@ export declare const originOf: (memory: Memory, unit: Unit) => Set<Tile> | null;
 export declare const citiesShortOfDefenders: (
   dependencies: Dependencies,
   knowledge: Knowledge,
-  player: Player
+  player: Player,
+  isCandidate?: (tile: Tile) => boolean
 ) => Tile[];
 export declare const candidatesFor: (
   dependencies: Dependencies,

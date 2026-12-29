@@ -16,7 +16,12 @@ import { createDependencies } from '@civ-clone/base-strategy-ai/lib/Dependencies
 import { dependenciesFor } from '../registerStrategies';
 import { expect } from 'chai';
 import governmentRules from '@civ-clone/civ1-government/registerRules';
-import rivalOf, { knownEnemyCities } from '../lib/Player/rivals';
+import rivalOf, {
+  confidentPower,
+  hasPowerOver,
+  knownEnemyCities,
+  powerOfPlayer,
+} from '../lib/Player/rivals';
 import simpleRLELoader from '@civ-clone/simple-world-generator/tests/lib/simpleRLELoader';
 import unitRules from '@civ-clone/civ1-unit/registerRules';
 import worldRules from '@civ-clone/civ1-world/registerRules';
@@ -139,5 +144,34 @@ describe('rivalOf (civ-clone/web-renderer#424)', (): void => {
     game.rules.register(new AttackConfidence(new Effect(() => 1.25)));
 
     expect(rivalOf(dependencies, player) === other).true;
+  });
+});
+
+describe('hasPowerOver (civ-clone/web-renderer#2493)', (): void => {
+  it('is whether the power its leader feels is more than the power given, all of its units counted', async (): Promise<void> => {
+    for (const confidence of [0.5, 1, 1.25]) {
+      const { dependencies, game, other, player } = await setUp(),
+        // Two Warriors, attack and defence 1 each.
+        feels = 4 * confidence;
+
+      game.rules.register(new AttackConfidence(new Effect(() => confidence)));
+
+      expect(confidentPower(dependencies, player, other)).to.equal(feels);
+
+      [0, feels - 0.5, feels, feels + 0.5].forEach((power: number): void =>
+        expect(hasPowerOver(dependencies, player, other, power)).to.equal(
+          power < feels
+        )
+      );
+    }
+  });
+
+  it('is false with no units, even against none', async (): Promise<void> => {
+    const { dependencies, game, other, player } = await setUp();
+
+    game.units.unregister(...game.units.getByPlayer(player));
+
+    expect(powerOfPlayer(dependencies, player)).to.equal(0);
+    expect(hasPowerOver(dependencies, player, other, 0)).false;
   });
 });

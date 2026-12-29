@@ -38,23 +38,44 @@ export const threatened = (dependencies: Dependencies, city: City): boolean =>
         .some(enemyOf(dependencies, city))
     );
 
-// How many enemy units that can attack are within `THREAT_RADIUS` of `city`.
-export const attackersNear = (dependencies: Dependencies, city: City): number =>
-  city
-    .tile()
-    .getSurroundingArea(THREAT_RADIUS)
-    .entries()
-    .reduce(
-      (total: number, tile: Tile): number =>
-        total +
-        dependencies.unitRegistry
-          .getByTile(tile)
-          .filter(
-            (unit: Unit): boolean =>
-              enemyOf(dependencies, city)(unit) && unit.attack().value() > 0
-          ).length,
-      0
-    );
+// The tiles within `THREAT_RADIUS` of a tile, which never change.
+const surroundings = new WeakMap<Tile, Tile[]>();
+
+const tilesAround = (tile: Tile): Tile[] => {
+  let tiles = surroundings.get(tile);
+
+  if (tiles === undefined) {
+    tiles = tile.getSurroundingArea(THREAT_RADIUS).entries();
+    surroundings.set(tile, tiles);
+  }
+
+  return tiles;
+};
+
+// How many enemy units that can attack are within `THREAT_RADIUS` of `city`, counting no further than `most`.
+export const attackersNear = (
+  dependencies: Dependencies,
+  city: City,
+  most: number = Infinity
+): number => {
+  const isEnemy = enemyOf(dependencies, city);
+
+  let total = 0;
+
+  for (const tile of tilesAround(city.tile())) {
+    for (const unit of dependencies.unitRegistry.getByTile(tile)) {
+      if (total >= most) {
+        return total;
+      }
+
+      if (isEnemy(unit) && unit.attack().value() > 0) {
+        total++;
+      }
+    }
+  }
+
+  return total;
+};
 
 export const isCapital = (dependencies: Dependencies, city: City): boolean =>
   dependencies.cityImprovementRegistry
@@ -72,7 +93,7 @@ export const defendersWanted = (
     1,
     Math.floor(sizeOf(dependencies, city) / 4) +
       (threatened(dependencies, city) ? 1 : 0),
-    Math.min(attackersNear(dependencies, city), THREAT_CAP)
+    attackersNear(dependencies, city, THREAT_CAP)
   );
 
 export const defendersKept = (dependencies: Dependencies, city: City): number =>

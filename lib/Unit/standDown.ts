@@ -9,7 +9,12 @@
 //  4. or heads for the nearest of the player's cities it can reach, a ship for the sea beside one and then into it;
 //  5. or, with none it can reach, stays where it is, fortified if it can be.
 import { isA } from '@civ-clone/core-unit/traits';
-import { defendersIn, defendersKept, isDefender } from '../City/defence';
+import {
+  defendersIn,
+  defendersKept,
+  isDefender,
+  isShortOfDefenders,
+} from '../City/defence';
 import { martialLawUnitsIn, martialLawUnitsWanted } from '../City/defence';
 import { ActionLookup } from '@civ-clone/base-strategy-ai/lib/actionLookup';
 import City from '@civ-clone/core-city/City';
@@ -40,22 +45,46 @@ export interface StandDownPolicy {
 // How many of the cities nearest a unit it looks for a path to, nearest first, before giving up on the rest.
 const CITIES_TRIED = 3;
 
-// How many more units `city` wants in it: defenders it keeps, or units for martial law to use, whichever it's shorter of.
-export const unitsWanted = (
+// How many more units `city` wants for martial law to use. Below 0 when it's using more than it wants.
+const martialLawUnitsShort = (
   dependencies: Dependencies,
   knowledge: Knowledge,
   city: City
 ): number => {
   const yields = city.yields();
 
-  return Math.max(
+  return (
+    martialLawUnitsWanted(dependencies, knowledge, city, yields) -
+    martialLawUnitsIn(city, yields).length
+  );
+};
+
+// How many more units `city` wants in it: defenders it keeps, or units for martial law to use, whichever it's shorter of.
+export const unitsWanted = (
+  dependencies: Dependencies,
+  knowledge: Knowledge,
+  city: City
+): number =>
+  Math.max(
     0,
     defendersKept(dependencies, knowledge, city) -
       defendersIn(dependencies, city).length,
-    martialLawUnitsWanted(dependencies, knowledge, city, yields) -
-      martialLawUnitsIn(city, yields).length
+    martialLawUnitsShort(dependencies, knowledge, city)
   );
-};
+
+// Whether `unitsWanted` is more than `than`, which is 0 or more. A city's yields are asked for only if they could settle it: working them out
+//  for every city, for every unit with nothing to do, was a large part of a big player's turn
+//  (civ-clone/web-renderer#2493).
+export const wantsMoreUnitsThan = (
+  dependencies: Dependencies,
+  knowledge: Knowledge,
+  city: City,
+  than: number
+): boolean =>
+  isShortOfDefenders(dependencies, knowledge, city, than) ||
+  // Martial law never wants more than its limit.
+  (knowledge.martialLaw.limit(dependencies, city) > than &&
+    martialLawUnitsShort(dependencies, knowledge, city) > than);
 
 // How many of the player's units that could defend a city are on their way to `tile`: a ship going into port, say,
 //  doesn't make up for a defender the city is short of.
@@ -263,8 +292,12 @@ export const standDown = async (
       unit,
       reachableCities(),
       (city: City): boolean =>
-        unitsWanted(dependencies, knowledge, city) >
-        defendersHeadingFor(memory, city.tile())
+        wantsMoreUnitsThan(
+          dependencies,
+          knowledge,
+          city,
+          defendersHeadingFor(memory, city.tile())
+        )
     );
 
     if (path) {

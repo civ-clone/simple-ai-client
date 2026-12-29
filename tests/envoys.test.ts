@@ -41,6 +41,7 @@ import PoisonWater from '@civ-clone/base-unit-action-poison-water/PoisonWater';
 import TradeRouteLimit from '@civ-clone/base-city-trade-route/Rules/TradeRouteLimit';
 import Envoys from '../Strategies/Unit/Envoys';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
+import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import civ1Knowledge from '../lib/Civ1/knowledge';
 import { expect } from 'chai';
@@ -356,6 +357,78 @@ describe('envoys, after review', function (): void {
       routePartner(dependencies, player, caravan)?.name() ?? null
     ).to.not.equal(otherCity.name());
     expect(missionTarget(dependencies, player, diplomat) === null).to.true;
+  });
+
+  it('goes on to the next mission when one is refused, and gives up on the city when they all are (#1125)', async (): Promise<void> => {
+    const { addUnit, dependencies, game, home, otherCity } = await setUp(),
+      envoys = new Envoys(dependencies, civ1Knowledge),
+      // A Diplomat beside the other city, offered `types` there, all refused but `takes`, and the actions it takes in a
+      //  turn. Elsewhere it has its usual actions.
+      turn = async (
+        types: Function[],
+        takes: Function | null,
+        // What taking it does to the Diplomat: lost, unless it's a Spy that lives to go on.
+        taking: (diplomat: Unit) => void = (diplomat) => diplomat.destroy()
+      ): Promise<{ diplomat: Unit; taken: string[] }> => {
+        const diplomat = addUnit(Diplomat, 8, 0, home),
+          taken: string[] = [],
+          act = diplomat.action.bind(diplomat),
+          actions = diplomat.actions.bind(diplomat),
+          offered = types.map(
+            (Type: Function): Action =>
+              Object.assign(Object.create(Type.prototype), {
+                perform: (): void => {
+                  if (Type === takes) {
+                    taking(diplomat);
+                  }
+                },
+              }) as Action
+          );
+
+        diplomat.action = (action: Action, ...args: any[]): void => {
+          taken.push(action.constructor.name);
+          act(action, ...args);
+        };
+        diplomat.actions = (to: Tile = diplomat.tile()): Action[] =>
+          to === otherCity.tile() ? offered : actions(to);
+
+        expect(await envoys.attempt(turnOf(diplomat))).to.true;
+
+        return { diplomat, taken };
+      },
+      missions = [InciteRevolt, StealTechnology, IndustrialSabotage];
+
+    game.rules.register(
+      new MissionChoice(new Effect((): string => 'incite-revolt'))
+    );
+
+    const refused = await turn(missions, null);
+
+    expect(refused.taken).to.eql([
+      'InciteRevolt',
+      'StealTechnology',
+      'IndustrialSabotage',
+      'NoOrders',
+    ]);
+    expect(refusedTarget(dependencies, refused.diplomat, otherCity)).to.true;
+
+    const thief = await turn(missions, StealTechnology);
+
+    expect(thief.taken).to.eql(['InciteRevolt', 'StealTechnology']);
+    expect(thief.diplomat.destroyed()).to.true;
+
+    // One that lives has carried out its mission too, so it doesn't go on to the next.
+    for (const taking of [
+      (diplomat: Unit): void => diplomat.moves().subtract(1),
+      (diplomat: Unit): void => diplomat.setActive(false),
+    ]) {
+      const survivor = await turn(missions, StealTechnology, taking);
+
+      expect(survivor.taken).to.eql(['InciteRevolt', 'StealTechnology']);
+      expect(survivor.diplomat.destroyed()).to.false;
+      expect(refusedTarget(dependencies, survivor.diplomat, otherCity)).to
+        .false;
+    }
   });
 
   it('gives up on a target for a while only', async (): Promise<void> => {

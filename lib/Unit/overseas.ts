@@ -12,14 +12,8 @@ import { isA } from '@civ-clone/core-unit/traits';
 import { Embark } from '@civ-clone/library-unit/Actions';
 import { Land, NavalTransport } from '@civ-clone/library-unit/Types';
 import { isFerry, isFerryType } from './carriesUnits';
-import { defendersIn, defendersKept, isDefender } from '../City/defence';
-import {
-  confidentPower,
-  isEnemy,
-  powerOf,
-  powerOfPlayer,
-  rivalOf,
-} from '../Player/rivals';
+import { isDefender, isShortOfDefenders } from '../City/defence';
+import { hasPowerOver, isEnemy, powerOf, rivalOf } from '../Player/rivals';
 import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/AttackConfidence';
 import { militaryStrength } from '@civ-clone/core-power/lib/strength';
 import { product, sum } from '@civ-clone/base-leader-personality/lib/combine';
@@ -145,7 +139,8 @@ const destination = (
   memory: Memory,
   unit: Unit,
   role: Role,
-  candidates: Tile[]
+  candidates: Tile[],
+  isWorthIt: (target: Tile) => boolean
 ): { target: Tile; port: City } | null => {
   const home = landmassOf(dependencies, unit.tile()),
     going = new Map<Tile, number>(),
@@ -169,7 +164,7 @@ const destination = (
     )) {
     const [port] = portsOn(dependencies, player, home, target);
 
-    if (port && canFerryFrom(dependencies, player, port)) {
+    if (port && canFerryFrom(dependencies, player, port) && isWorthIt(target)) {
       return { target, port };
     }
   }
@@ -178,13 +173,16 @@ const destination = (
 };
 
 // `unit`'s overseas plan as a `role`, kept while its target is still worth going for, or made afresh from `candidates`.
+//  A judgement of a candidate that takes some working out goes in `isWorthIt`, asked only about one that `unit` is
+//  already going for or could be ferried to.
 export const planPassenger = (
   dependencies: Dependencies,
   player: Player,
   memory: Memory,
   unit: Unit,
   role: Role,
-  candidates: Tile[]
+  candidates: Tile[],
+  isWorthIt: (target: Tile) => boolean = (): boolean => true
 ): Passenger | null => {
   if (!canTravel(unit)) {
     return null;
@@ -193,7 +191,12 @@ export const planPassenger = (
   const { passengers } = overseasStateFor(memory),
     known = passengers.get(unit);
 
-  if (known && known.role === role && candidates.includes(known.target)) {
+  if (
+    known &&
+    known.role === role &&
+    candidates.includes(known.target) &&
+    isWorthIt(known.target)
+  ) {
     return known;
   }
 
@@ -210,7 +213,8 @@ export const planPassenger = (
     memory,
     unit,
     role,
-    candidates
+    candidates,
+    isWorthIt
   );
 
   if (!found) {
@@ -454,18 +458,19 @@ export const isPassenger = (memory: Memory, unit: Unit): boolean =>
 export const originOf = (memory: Memory, unit: Unit): Set<Tile> | null =>
   overseasStateFor(memory).origins.get(unit) ?? null;
 
-// The player's cities that are short of the defenders they keep, wherever they are.
+// The player's cities that are short of the defenders they keep, wherever they are, or of those `isCandidate` picks.
 export const citiesShortOfDefenders = (
   dependencies: Dependencies,
   knowledge: Knowledge,
-  player: Player
+  player: Player,
+  isCandidate: (tile: Tile) => boolean = (): boolean => true
 ): Tile[] =>
   dependencies.cityRegistry
     .getByPlayer(player)
     .filter(
       (city: City): boolean =>
-        defendersIn(dependencies, city).length <
-        defendersKept(dependencies, knowledge, city)
+        isCandidate(city.tile()) &&
+        isShortOfDefenders(dependencies, knowledge, city)
     )
     .map((city: City): Tile => city.tile());
 
@@ -504,17 +509,29 @@ export const planGarrison = (
   player: Player,
   memory: Memory,
   unit: Unit
-): Passenger | null =>
-  isDefender(unit)
-    ? planPassenger(
-        dependencies,
-        player,
-        memory,
-        unit,
-        'garrison',
-        citiesShortOfDefenders(dependencies, knowledge, player)
-      )
-    : null;
+): Passenger | null => {
+  if (!canTravel(unit) || !isDefender(unit)) {
+    return null;
+  }
+
+  // Only a city on another landmass can be a new target, so the rest aren't looked at, but for the one it's going to.
+  const home = landmassOf(dependencies, unit.tile()),
+    going = overseasStateFor(memory).passengers.get(unit)?.target;
+
+  return planPassenger(
+    dependencies,
+    player,
+    memory,
+    unit,
+    'garrison',
+    citiesShortOfDefenders(
+      dependencies,
+      knowledge,
+      player,
+      (tile: Tile): boolean => tile === going || !home.has(tile)
+    )
+  );
+};
 
 // An attacker: a land unit with more attack than defence, not a worker.
 const isInvader = (unit: Unit): boolean =>
@@ -522,82 +539,104 @@ const isInvader = (unit: Unit): boolean =>
   !isFounder(unit) &&
   unit.attack().value() > unit.defence().value();
 
-// The cities of `player`'s rival, one enemy at a time (`rivalOf`), on another landmass than `unit`'s, where it's weaker than
-//  `player`, its units there against all of `player`'s, as its leader sees it (`AttackConfidence`): an Aggressive leader
-//  takes on a stronger enemy than a Friendly one (civ-clone/web-renderer#374).
-export const invasionTargets = (
+// The cities of `player`'s rival, one enemy at a time (`rivalOf`), on another landmass than `unit`'s. The cities are those
+//  `knownEnemyCities` gives, in its order.
+const rivalCitiesOverseas = (
   dependencies: Dependencies,
   player: Player,
   unit: Unit
-): Tile[] => {
-  // Only the rival's cities can be targets, so with no rival there's nothing to weigh, and the player's power (every
-  //  unit's attack and defence, each asked of the rules: civ-clone/web-renderer#1088) is worked out only once a city of
-  //  the rival's is in question. The cities are those `knownEnemyCities` gives, in its order.
+): City[] => {
+  // Only the rival's cities can be targets, so with no rival there's nothing to weigh.
   const rival = rivalOf(dependencies, player);
 
   if (rival === null || !isEnemy(dependencies, player, rival)) {
     return [];
   }
 
-  const home = landmassOf(dependencies, unit.tile()),
-    // Standing cities only: the registry keeps destroyed ones (civ-clone/web-renderer#1163).
-    candidates = liveCities(dependencies).filter(
-      (city: City): boolean =>
-        city.player() === rival &&
-        knowsCity(dependencies, player, city) &&
-        !home.has(city.tile())
-    );
+  const home = landmassOf(dependencies, unit.tile());
 
-  if (candidates.length === 0) {
-    return [];
-  }
-
-  const power = powerOfPlayer(dependencies, player),
-    // Each landmass's power of the rival's, worked out once: `continentOf` gives each landmass one set a turn.
-    defended = new Map<Set<Tile>, number>(),
-    defenceOf = (landmass: Set<Tile>): number => {
-      if (!defended.has(landmass)) {
-        defended.set(
-          landmass,
-          powerOf(
-            dependencies,
-            dependencies.unitRegistry
-              .getByPlayer(rival)
-              .filter((other: Unit): boolean => landmass.has(other.tile()))
-          )
-        );
-      }
-
-      return defended.get(landmass)!;
-    };
-
-  return candidates
-    .filter(
-      (city: City): boolean =>
-        defenceOf(landmassOf(dependencies, city.tile())) <
-        confidentPower(dependencies, player, rival, power)
-    )
-    .map((city: City): Tile => city.tile());
+  // Standing cities only: the registry keeps destroyed ones (civ-clone/web-renderer#1163).
+  return liveCities(dependencies).filter(
+    (city: City): boolean =>
+      city.player() === rival &&
+      knowsCity(dependencies, player, city) &&
+      !home.has(city.tile())
+  );
 };
 
+// Judges whether a rival's city is on a landmass where the rival is weaker than `player`, its units there against all of
+//  `player`'s, as its leader sees it (`AttackConfidence`): an Aggressive leader takes on a stronger enemy than a Friendly
+//  one (civ-clone/web-renderer#374). Each unit's attack and defence is asked of the rules (civ-clone/web-renderer#1088),
+//  so `player`'s are counted only until they're enough, and each landmass is judged once: `continentOf` gives each one
+//  set a turn.
+const weaklyHeld = (
+  dependencies: Dependencies,
+  player: Player
+): ((city: City) => boolean) => {
+  const judged = new Map<Set<Tile>, boolean>(),
+    isWeak = (rival: Player, landmass: Set<Tile>): boolean => {
+      const defence = powerOf(
+        dependencies,
+        dependencies.unitRegistry
+          .getByPlayer(rival)
+          .filter((other: Unit): boolean => landmass.has(other.tile()))
+      );
+
+      return hasPowerOver(dependencies, player, rival, defence);
+    };
+
+  return (city: City): boolean => {
+    const landmass = landmassOf(dependencies, city.tile());
+
+    if (!judged.has(landmass)) {
+      judged.set(landmass, isWeak(city.player(), landmass));
+    }
+
+    return judged.get(landmass)!;
+  };
+};
+
+// The cities `unit` could be sent to invade: its player's rival's, on another landmass, where the rival is weaker.
+export const invasionTargets = (
+  dependencies: Dependencies,
+  player: Player,
+  unit: Unit
+): Tile[] =>
+  rivalCitiesOverseas(dependencies, player, unit)
+    .filter(weaklyHeld(dependencies, player))
+    .map((city: City): Tile => city.tile());
+
 // An attacker with no enemy city it can reach, and nothing to explore, goes for one overseas (civ-clone/web-renderer#374),
-//  up to `INVADERS` to a city, so that a ferry sails with a load.
+//  up to `INVADERS` to a city, so that a ferry sails with a load. The two sides' power is weighed only for a city it
+//  could be ferried to: weighing it for every attacker was a large part of a long game's turns
+//  (civ-clone/web-renderer#2493).
 export const planInvasion = (
   dependencies: Dependencies,
   player: Player,
   memory: Memory,
   unit: Unit
-): Passenger | null =>
-  isInvader(unit)
-    ? planPassenger(
-        dependencies,
-        player,
-        memory,
-        unit,
-        'invader',
-        invasionTargets(dependencies, player, unit)
+): Passenger | null => {
+  if (!isInvader(unit)) {
+    return null;
+  }
+
+  const cities = new Map<Tile, City>(
+      rivalCitiesOverseas(dependencies, player, unit).map(
+        (city: City): [Tile, City] => [city.tile(), city]
       )
-    : null;
+    ),
+    isWeaklyHeld = weaklyHeld(dependencies, player);
+
+  return planPassenger(
+    dependencies,
+    player,
+    memory,
+    unit,
+    'invader',
+    [...cities.keys()],
+    (target: Tile): boolean => isWeaklyHeld(cities.get(target)!)
+  );
+};
 
 // Whether `ship` could sail alongside `port`: a water tile beside it is one it can reach.
 export const canBerthAt = (ship: Unit, port: City): boolean => {

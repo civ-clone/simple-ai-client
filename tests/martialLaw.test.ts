@@ -44,6 +44,7 @@ import { dependenciesFor } from '../registerStrategies';
 import * as spies from 'chai-spies';
 import { expect, spy, use } from 'chai';
 import garrison from '../lib/Unit/garrison';
+import { unitsWanted, wantsMoreUnitsThan } from '../lib/Unit/standDown';
 import governmentRules from '@civ-clone/civ1-government/registerRules';
 import { inDisorder } from '../lib/City/disorder';
 import simpleRLELoader from '@civ-clone/simple-world-generator/tests/lib/simpleRLELoader';
@@ -232,6 +233,59 @@ describe('martial law', (): void => {
 
     expect(keepsOrder(dependencies, civ1Knowledge, city, unit)).true;
     expect(city.yields).to.have.been.called.twice;
+  });
+
+  it('should say whether it wants more units than are coming, for defence or martial law, as counting them does (#2493)', async (): Promise<void> => {
+    const answers: boolean[] = [];
+
+    for (const government of [Monarchy, Republic]) {
+      for (const size of [1, 6, 10]) {
+        for (const warriors of [0, 1, 2, 3, 4]) {
+          const { city, dependencies } = await setUp({
+              government,
+              size,
+              warriors,
+            }),
+            wants = unitsWanted(dependencies, knowledge, city);
+
+          [0, 1, 2, 3].forEach((coming: number): void => {
+            const more = wantsMoreUnitsThan(
+              dependencies,
+              knowledge,
+              city,
+              coming
+            );
+
+            expect(more).to.equal(wants > coming);
+            answers.push(more);
+          });
+        }
+      }
+    }
+
+    expect(answers).to.include(true).and.include(false);
+
+    // Enough defenders, and one unit short for martial law.
+    const { city, dependencies } = await setUp();
+
+    expect(wantsMoreUnitsThan(dependencies, knowledge, city, 0)).true;
+    expect(wantsMoreUnitsThan(dependencies, knowledge, city, 1)).false;
+  });
+
+  it("should not work out the city's yields where martial law can't settle it (#2493)", async (): Promise<void> => {
+    const republic = await setUp({ government: Republic }),
+      short = await setUp({ warriors: 0 });
+
+    [republic, short].forEach(({ city }) => spy.on(city, ['yields']));
+
+    expect(
+      wantsMoreUnitsThan(republic.dependencies, knowledge, republic.city, 0)
+    ).false;
+    expect(wantsMoreUnitsThan(short.dependencies, knowledge, short.city, 0))
+      .true;
+
+    expect(republic.city.yields).not.to.have.been.called();
+    expect(short.city.yields).not.to.have.been.called();
   });
 
   it('should not keep a spare unit where the government has no martial law', async (): Promise<void> => {

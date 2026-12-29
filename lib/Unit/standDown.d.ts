@@ -14,6 +14,12 @@ export declare const unitsWanted: (
   knowledge: Knowledge,
   city: City
 ) => number;
+export declare const wantsMoreUnitsThan: (
+  dependencies: Dependencies,
+  knowledge: Knowledge,
+  city: City,
+  than: number
+) => boolean;
 export declare const citiesInReach: (
   dependencies: Dependencies,
   player: Player,
