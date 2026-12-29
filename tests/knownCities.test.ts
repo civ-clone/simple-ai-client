@@ -12,7 +12,7 @@ import City from '@civ-clone/core-city/City';
 import Client from '@civ-clone/core-client/Client';
 import { Despotism } from '@civ-clone/civ1-government/Governments';
 import Difficulty from '@civ-clone/core-difficulty/Difficulty';
-import { Warrior } from '@civ-clone/civ1-unit/Units';
+import { Horseman, Warrior } from '@civ-clone/civ1-unit/Units';
 import MarchCaution from '@civ-clone/base-leader-personality/Rules/Player/MarchCaution';
 import MilitaryStrength from '@civ-clone/core-power/Rules/MilitaryStrength';
 import Never from '@civ-clone/core-diplomacy/Expiries/Never';
@@ -28,6 +28,8 @@ import { expect } from 'chai';
 import { knownEnemyCities } from '../lib/Player/rivals';
 import { knowsUnseen } from '../lib/Player/knownCities';
 import knowsCity from '../Rules/Player/knows-city';
+import WarStrain from '@civ-clone/base-leader-personality/Rules/Player/WarStrain';
+import takesTheField from '../lib/Unit/takesTheField';
 import surveyTargets from '../lib/Turn/surveyTargets';
 import unitGame from './lib/unitGame';
 
@@ -220,6 +222,49 @@ describe("a person's unseen cities (civ-clone/web-renderer#174)", (): void => {
     caution = 0;
 
     expect(marches()).true;
+  });
+
+  it('are marched on by no more attackers at once than a weary leader has in the field (civ-clone/web-renderer#2361)', async (): Promise<void> => {
+    const { addUnit, dependencies, game, player } = await setup(Emperor, 52),
+      home = new City(
+        player,
+        addUnit(Warrior, 0, 1).tile(),
+        'Home',
+        game.rules,
+        game.workedTiles
+      );
+
+    if (!game.cities.includes(home)) {
+      game.cities.register(home);
+    }
+
+    const unit = addUnit(Horseman, 0, 1);
+
+    expect(takesTheField(dependencies, unit)).true;
+
+    let strain = 3;
+
+    game.rules.register(new WarStrain(new Effect(() => strain)));
+
+    // Always one, even with a single city.
+    expect(takesTheField(dependencies, unit)).true;
+
+    const out = addUnit(Horseman, 1, 1);
+
+    expect(takesTheField(dependencies, unit)).false;
+    // The one out already carries on.
+    expect(takesTheField(dependencies, out)).true;
+
+    // One city over a half is two at once.
+    strain = 0.5;
+
+    expect(takesTheField(dependencies, unit)).true;
+
+    strain = 0;
+    addUnit(Horseman, 2, 1);
+    addUnit(Horseman, 1, 2);
+
+    expect(takesTheField(dependencies, unit)).true;
   });
 
   it("aren't added again to the board a loaded game saved part way through the turn", async (): Promise<void> => {

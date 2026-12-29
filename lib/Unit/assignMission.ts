@@ -17,6 +17,7 @@ import { isFounder, planInvasion, planPassenger, travel } from './overseas';
 import { marchesOn } from '../Player/marchesOn';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
+import { takesTheField } from './takesTheField';
 
 export const defendUndefendedCity: Mission = (dependencies, memory, unit) => {
   const { undefendedCities } = memory.targets;
@@ -61,7 +62,10 @@ export const liberateCity: Mission = (dependencies, memory, unit) => {
 export const attackEnemyUnits: Mission = (dependencies, memory, unit) => {
   const { enemyUnitsToAttack } = memory.targets;
 
-  if (!(unit.attack().value() > 0 && enemyUnitsToAttack.length > 0)) {
+  if (
+    !(unit.attack().value() > 0 && enemyUnitsToAttack.length > 0) ||
+    !takesTheField(dependencies, unit)
+  ) {
     return false;
   }
 
@@ -90,7 +94,8 @@ export const attackEnemyCity: Mission = (dependencies, memory, unit) => {
       isA(unit, Land) &&
       unit.attack().value() > 0 &&
       enemyCitiesToAttack.length > 0
-    )
+    ) ||
+    !takesTheField(dependencies, unit)
   ) {
     return false;
   }
@@ -142,6 +147,10 @@ export const goOverseas: Mission = (dependencies, memory, unit) => {
 // With no enemy city it can reach and nothing to explore on its own landmass, an attacker goes for an enemy city
 //  overseas it's strong enough to take on (`lib/Unit/overseas`, civ-clone/web-renderer#374): first to its port.
 export const invadeOverseas: Mission = (dependencies, memory, unit) => {
+  if (!takesTheField(dependencies, unit)) {
+    return false;
+  }
+
   const player = unit.player(),
     passenger = planInvasion(dependencies, player, memory, unit);
 

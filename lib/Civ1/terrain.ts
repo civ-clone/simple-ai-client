@@ -93,6 +93,7 @@ import YieldModifier from '@civ-clone/core-world/Rules/YieldModifier';
 import YieldRule from '@civ-clone/core-world/Rules/Yield';
 import { conversionOf } from '@civ-clone/base-unit-action-transform-terrain/lib/conversion';
 import { playerGovernmentTerm } from '../Government/terms';
+import LandCare from '@civ-clone/base-leader-personality/Rules/Player/LandCare';
 import Expansion from '@civ-clone/base-leader-personality/Rules/Player/Expansion';
 import { product } from '@civ-clone/base-leader-personality/lib/combine';
 
@@ -1702,12 +1703,14 @@ export const civ1TerrainPolicy: TerrainPolicy = {
   //  cities and a Perfectionist's from 0.45 to 1.4, with more cities and advances overall and 4% fewer citizens
   //  (civ-clone/web-renderer#2361).
   //
-  // A rule set that says how many itself (`TerrainWorkersWanted`, Civ2's) is asked instead.
+  // A rule set that says how many itself (`TerrainWorkersWanted`, Civ2's) is asked instead. Either way a leader who
+  //  looks after its land wants more, and a careless one fewer (`LandCare`, civ-clone/web-renderer#2361).
   workersWanted: (dependencies, player) =>
-    terrainWorkersWanted(dependencies.ruleRegistry, player) ??
     Math.floor(
-      dependencies.cityRegistry.getByPlayer(player).length /
-        (6 * settlingKeenness(dependencies, player)) +
+      product(dependencies.ruleRegistry, LandCare, player) *
+        (terrainWorkersWanted(dependencies.ruleRegistry, player) ??
+          dependencies.cityRegistry.getByPlayer(player).length /
+            (6 * settlingKeenness(dependencies, player))) +
         1e-9
     ),
 };

@@ -1,3 +1,4 @@
+import LandCare from '@civ-clone/base-leader-personality/Rules/Player/LandCare';
 import {
   Despotism,
   Monarchy,
@@ -376,6 +377,21 @@ describe('TerrainWork', (): void => {
     expect(wanted()).to.equal(0);
 
     setup.addCity(5, 5);
+
+    expect(wanted()).to.equal(1);
+
+    // Twice as many for a leader who looks after the land, and half for a careless one (civ-clone/web-renderer#2361).
+    let care = 2;
+
+    setup.game.rules.register(new LandCare(new Effect(() => care)));
+
+    expect(wanted()).to.equal(2);
+
+    care = 0.5;
+
+    expect(wanted()).to.equal(0);
+
+    care = 1;
 
     expect(wanted()).to.equal(1);
   });
