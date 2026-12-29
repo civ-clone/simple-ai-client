@@ -13,7 +13,9 @@ import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import { continentOf } from '../City/explorers';
-import { overseasStateFor } from '../Unit/overseas';
+import { SCARCE_SITES, overseasStateFor } from '../Unit/overseas';
+import SeaAmbition from '@civ-clone/base-leader-personality/Rules/Player/SeaAmbition';
+import { product } from '@civ-clone/base-leader-personality/lib/combine';
 
 // Where the player's units are going: each one's target and the end of its path, and each passenger's target. The
 //  survey leaves these off its board while they're claimed, so a site its Settlers are walking to, or the last land
@@ -118,6 +120,39 @@ export const islandBound = (
 
   return landmasses.every((landmass: Set<Tile>): boolean =>
     explored(dependencies, player, memory, landmass, heading)
+  );
+};
+
+// How many sites `SCARCE_SITES` is multiplied by, for each whole 1 of a leader's `SeaAmbition` above 1.
+export const SEA_LOOKING_SITES = 4;
+
+// Whether `player`'s leader, a seafarer (`SeaAmbition` above 1, civ-clone/web-renderer#2361), is already looking to
+//  the sea for room: the landmasses it has cities on have fewer sites left than `SCARCE_SITES` × `SEA_LOOKING_SITES`
+//  for each whole 1 of its ambition above 1, so 12 at 1.5 and none at all at 1 or below. The more of a seafarer, the
+//  sooner. While it is, it researches its way to a transport as a player bound to its land does. False before it has
+//  a city or has surveyed.
+export const looksToSea = (
+  dependencies: Dependencies,
+  player: Player,
+  memory: Memory
+): boolean => {
+  const ambition = product(dependencies.ruleRegistry, SeaAmbition, player);
+
+  if (ambition <= 1 || memory.surveyedTurn === null) {
+    return false;
+  }
+
+  const turn = dependencies.turn.value(),
+    landmasses = dependencies.cityRegistry
+      .getByPlayer(player)
+      .map((city: City): Set<Tile> => continentOf(turn, city.tile()));
+
+  return (
+    landmasses.length > 0 &&
+    memory.targets.goodSitesForCities.filter((tile: Tile): boolean =>
+      landmasses.some((landmass: Set<Tile>): boolean => landmass.has(tile))
+    ).length <
+      SCARCE_SITES * SEA_LOOKING_SITES * (ambition - 1)
   );
 };
 

@@ -18,6 +18,7 @@ import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/At
 import { militaryStrength } from '@civ-clone/core-power/lib/strength';
 import { product, sum } from '@civ-clone/base-leader-personality/lib/combine';
 import OverseasSettlers from '@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers';
+import SeaAmbition from '@civ-clone/base-leader-personality/Rules/Player/SeaAmbition';
 import Action from '@civ-clone/core-unit/Action';
 import City from '@civ-clone/core-city/City';
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
@@ -411,8 +412,11 @@ export const SCARCE_SITES = 6;
 // Whether `unit`'s landmass is filling up, with fewer than `SCARCE_SITES` sites left (Dom, on
 //  civ-clone/web-renderer#374). Counting a landmass shared with another player too sent Expansionists away from room
 //  they had at home, and they founded fewer cities.
+//  A seafaring leader counts it as filling up sooner, and one who stays ashore later (`SeaAmbition`,
+//  civ-clone/web-renderer#2361).
 const homeIsFillingUp = (
   dependencies: Dependencies,
+  player: Player,
   memory: Memory,
   unit: Unit
 ): boolean => {
@@ -421,7 +425,8 @@ const homeIsFillingUp = (
   return (
     memory.targets.goodSitesForCities.filter((tile: Tile): boolean =>
       home.has(tile)
-    ).length < SCARCE_SITES
+    ).length <
+    SCARCE_SITES * product(dependencies.ruleRegistry, SeaAmbition, player)
   );
 };
 
@@ -437,7 +442,7 @@ export const settlesOverseas = (
   isFounder(unit) &&
   shareOf(unit) <
     100 * sum(dependencies.ruleRegistry, OverseasSettlers, player) &&
-  homeIsFillingUp(dependencies, memory, unit);
+  homeIsFillingUp(dependencies, player, memory, unit);
 
 // The passengers waiting in `port`.
 export const waitingAt = (memory: Memory, port: City): [Unit, Passenger][] =>

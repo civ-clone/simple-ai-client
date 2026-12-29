@@ -26,9 +26,11 @@ import coastalPath from '../lib/Unit/coastalPath';
 import { createDependencies } from '@civ-clone/base-strategy-ai/lib/Dependencies';
 import { dependenciesFor } from '../registerStrategies';
 import { expect } from 'chai';
+import Effect from '@civ-clone/core-rule/Effect';
 import explorerShipFor from '../lib/City/explorerShip';
+import SeaAmbition from '@civ-clone/base-leader-personality/Rules/Player/SeaAmbition';
 import governmentRules from '@civ-clone/civ1-government/registerRules';
-import islandBound from '../lib/Player/islandBound';
+import islandBound, { looksToSea } from '../lib/Player/islandBound';
 import moveUnit from '../lib/Unit/moveUnit';
 import scienceRules from '@civ-clone/civ1-science/registerRules';
 import simpleRLELoader from '@civ-clone/simple-world-generator/tests/lib/simpleRLELoader';
@@ -150,6 +152,44 @@ describe('islandBound (civ-clone/web-renderer#632)', (): void => {
         surveyed([world.get(3, 4)])
       )
     ).false;
+  });
+
+  it('has a seafarer looking to the sea while its land still has sites, the sooner the more of a seafarer (civ-clone/web-renderer#2361)', async (): Promise<void> => {
+    const { city, dependencies, game, memory, player, surveyed, world } =
+      await setUp(twoIslands, 5, 10);
+
+    let ambition = 1;
+
+    game.rules.register(new SeaAmbition(new Effect(() => ambition)));
+    city(1, 2);
+
+    const home = [world.get(3, 4), world.get(0, 0), world.get(2, 0)];
+
+    // Not before its first survey.
+    ambition = 1.5;
+    expect(memory.surveyedTurn).null;
+    expect(looksToSea(dependencies, player, memory)).false;
+
+    // No seafarer: never, even with no site left.
+    ambition = 1;
+    expect(looksToSea(dependencies, player, surveyed())).false;
+    ambition = 0.5;
+    expect(looksToSea(dependencies, player, surveyed())).false;
+
+    // At 1.5, with fewer than 12 sites left; at 1.125, fewer than 3.
+    ambition = 1.5;
+    expect(looksToSea(dependencies, player, surveyed(home))).true;
+    ambition = 1.125;
+    expect(looksToSea(dependencies, player, surveyed(home))).false;
+    expect(looksToSea(dependencies, player, surveyed(home.slice(1)))).true;
+    // Sites overseas aren't counted.
+    expect(
+      looksToSea(
+        dependencies,
+        player,
+        surveyed([...home.slice(1), world.get(7, 2), world.get(7, 3)])
+      )
+    ).true;
   });
 
   it('is not bound before its first survey', async (): Promise<void> => {
@@ -479,6 +519,45 @@ describe('explorerShipFor, bound to an island (civ-clone/web-renderer#632)', ():
         civ1Knowledge
       )
     ).null;
+  });
+
+  it('spends fewer turns on a ship to explore with for a leader who stays ashore (civ-clone/web-renderer#2361)', async (): Promise<void> => {
+    const { city, dependencies, game, player, surveyed, world } = await setUp(
+        '4G16O'.repeat(5),
+        5,
+        20,
+        [Advances.Alphabet, Advances.MapMaking],
+        [],
+        false
+      ),
+      port = city(3, 2),
+      ship = () =>
+        explorerShipFor(
+          dependencies,
+          player,
+          dependencies.memoryRegistry.memoryFor(player),
+          port,
+          civ1Knowledge
+        );
+
+    let ambition = 1;
+
+    game.rules.register(new SeaAmbition(new Effect(() => ambition)));
+    // 2 shields a turn: a Trireme of 40 takes the 20 turns a ship may.
+    port.yields = () => [new Production(2)];
+
+    new Warrior(port, player, port.tile(), game.rules);
+
+    surveyed();
+    dependencies.memoryRegistry
+      .memoryFor(player)
+      .targets.seaTilesToExplore.push(world.get(12, 2));
+
+    expect(ship()).equal(Trireme);
+
+    ambition = 0.5;
+
+    expect(ship()).null;
   });
 });
 

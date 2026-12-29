@@ -3,6 +3,7 @@ import civ1ConquestPolicy, {
   MUSTER_ATTACKERS,
   MUSTER_WAIT,
 } from '../lib/Civ1/conquest';
+import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/AttackConfidence';
 import { CityWalls } from '@civ-clone/civ1-city-improvement/CityImprovements';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Effect from '@civ-clone/core-rule/Effect';
@@ -34,11 +35,13 @@ const setUp = ({
   defenders,
   fortified = 0,
   walls = false,
+  confidence = null,
 }: {
   attackers: number;
   defenders: number;
   fortified?: number;
   walls?: boolean;
+  confidence?: number | null;
 }) => {
   const rules = new RuleRegistry(),
     player = new Player(rules),
@@ -46,7 +49,7 @@ const setUp = ({
     musterTile = {},
     targetTile = {},
     muster: any = { tile: () => musterTile },
-    target: any = { tile: () => targetTile },
+    target: any = { player: () => rival, tile: () => targetTile },
     units = new Map<object, Unit[]>([
       [
         musterTile,
@@ -64,6 +67,10 @@ const setUp = ({
     ]);
 
   let turn = 1;
+
+  if (confidence !== null) {
+    rules.register(new AttackConfidence(new Effect(() => confidence)));
+  }
 
   rules.register(
     new MilitaryStrength(
@@ -105,6 +112,19 @@ describe('Civ1 conquest', (): void => {
     expect(setUp({ attackers: 2, defenders: 1 }).mustered()).to.equal(false);
     expect(setUp({ attackers: 3, defenders: 1 }).mustered()).to.equal(true);
     expect(setUp({ attackers: 3, defenders: 3 }).mustered()).to.equal(false);
+  });
+
+  it('goes on less of an advantage for a bold leader, and waits for more for a cautious one (civ-clone/web-renderer#2361)', (): void => {
+    // 3 attackers of 3 against 3 defenders of 2: 9 against the 12 it takes.
+    expect(setUp({ attackers: 3, defenders: 3 }).mustered()).to.equal(false);
+    expect(
+      setUp({ attackers: 3, defenders: 3, confidence: 1.5 }).mustered()
+    ).to.equal(true);
+    // Against 2 defenders, 9 against 8.
+    expect(setUp({ attackers: 3, defenders: 2 }).mustered()).to.equal(true);
+    expect(
+      setUp({ attackers: 3, defenders: 2, confidence: 0.75 }).mustered()
+    ).to.equal(false);
   });
 
   it("doesn't count the attackers fortified in the muster city as its garrison", (): void => {

@@ -6,6 +6,7 @@ import {
   Warrior,
 } from '@civ-clone/civ1-unit/Units';
 import OverseasSettlers from '@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers';
+import SeaAmbition from '@civ-clone/base-leader-personality/Rules/Player/SeaAmbition';
 import Effect from '@civ-clone/core-rule/Effect';
 import Tile from '@civ-clone/core-world/Tile';
 import Criterion from '@civ-clone/core-rule/Criterion';
@@ -945,5 +946,10 @@ describe('overseas (civ-clone/web-renderer#211, #374)', (): void => {
         new Warrior(null, player, world.get(1, 1), game.rules)
       )
     ).false;
+
+    // A seafarer counts the same six sites as home filling up (civ-clone/web-renderer#2361).
+    game.rules.register(new SeaAmbition(new Effect(() => 1.5)));
+
+    expect(share()).within(10, 30);
   });
 });

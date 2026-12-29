@@ -33,6 +33,7 @@ import {
 } from '@civ-clone/civ1-science/Advances';
 import { knownEnemyCities, rivalOf } from '../Player/rivals';
 import Advance from '@civ-clone/core-science/Advance';
+import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/AttackConfidence';
 import City from '@civ-clone/core-city/City';
 import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import { CityWalls } from '@civ-clone/civ1-city-improvement/CityImprovements';
@@ -55,6 +56,7 @@ import {
   isAttacker,
 } from './buildItemInCity';
 import { militaryStrength } from '@civ-clone/core-power/lib/strength';
+import { product } from '@civ-clone/base-leader-personality/lib/combine';
 
 export const CONQUEST_FROM = 0.5;
 export const CONQUEST_AT = 0.75;
@@ -346,7 +348,15 @@ export const civ1ConquestPolicy: ConquestPolicy = {
       ),
       go =
         attackers.length >= MUSTER_ATTACKERS &&
-        (attack >=
+        // As its leader sees its own (`AttackConfidence`, civ-clone/web-renderer#2361): a bold leader marches on
+        //  less of an advantage than a cautious one.
+        (attack *
+          product(
+            dependencies.ruleRegistry,
+            AttackConfidence,
+            player,
+            target.player()
+          ) >=
           MUSTER_ADVANTAGE *
             defence *
             (hasWalls(dependencies, target) ? WALLS_DEFENCE : 1) ||
