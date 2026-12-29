@@ -11,6 +11,7 @@ import spendTreasury, {
   purchases,
 } from '../lib/City/spendTreasury';
 import AfterTurn from '@civ-clone/core-strategy-ai-client/PlayerActions/AfterTurn';
+import BuildsSpaceshipParts from '@civ-clone/base-strategy-ai/Rules/BuildsSpaceshipParts';
 import Buildable from '@civ-clone/core-city-build/Buildable';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
 import Criterion from '@civ-clone/core-rule/Criterion';
@@ -27,6 +28,7 @@ import { Monarchy } from '@civ-clone/civ1-government/Governments';
 import Player from '@civ-clone/core-player/Player';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
+import ProductionFunding from '@civ-clone/base-strategy-ai/Rules/ProductionFunding';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import { Production } from '@civ-clone/civ1-world/Yields';
 import SpendTreasury from '../Strategies/City/SpendTreasury';
@@ -38,8 +40,10 @@ import Yield from '@civ-clone/core-yield/Yield';
 import cityImprovementRules from '@civ-clone/civ1-city-improvement/registerRules';
 import cityRules from '@civ-clone/civ1-city/registerRules';
 import civ1Knowledge from '../lib/Civ1/knowledge';
+import civ1SpaceRacePolicy from '../lib/Civ1/spaceRace';
 import civ1SpendingPolicy from '../lib/Civ1/spending';
 import { createStrategies, dependenciesFor } from '../registerStrategies';
+import { createVictoryDependencies } from '@civ-clone/base-strategy-victory/lib/VictoryDependencies';
 import { expect } from 'chai';
 import governmentRules from '@civ-clone/civ1-government/registerRules';
 import simpleRLELoader from '@civ-clone/simple-world-generator/tests/lib/simpleRLELoader';
@@ -360,6 +364,45 @@ describe('spendTreasury (civ-clone/web-renderer#233)', (): void => {
     ).to.equal(50);
   });
 
+  it('should pay what the rule set says into each city, and buy only a missing defender whole', async (): Promise<void> => {
+    const setup = await setUp(1000),
+      temple = setup.city({ x: 1, item: Temple }),
+      warrior = setup.city({ x: 5, item: Warrior, defended: false }),
+      progress = (city: City): number =>
+        setup.game.cityBuilds.getByCity(city).progress().value(),
+      asked: number[] = [];
+
+    setup.game.rules.register(
+      new ProductionFunding(
+        new Effect((city: City, treasury: PlayerTreasury) => {
+          asked.push(treasury.value());
+
+          return city === temple
+            ? { shields: 7, cost: 5 }
+            : { shields: 0, cost: 0 };
+        })
+      )
+    );
+
+    // The Warrior's 9 left are 22 gold.
+    expect(setup.spend()).to.equal(22 + 5);
+    expect(bought(setup, warrior)).true;
+    expect(progress(temple)).to.equal(8);
+    expect(setup.treasury.value()).to.equal(1000 - 27);
+    // Each city's share is of what's left by then.
+    expect(asked.slice(-2)).to.eql([978, 973]);
+  });
+
+  it('should buy as ever for a player the rule set pays nothing in for', async (): Promise<void> => {
+    const setup = await setUp(1000),
+      city = setup.city({ x: 1, item: Temple });
+
+    setup.game.rules.register(new ProductionFunding(new Effect(() => null)));
+
+    expect(setup.spend()).to.equal(78);
+    expect(bought(setup, city)).true;
+  });
+
   it('should spend at the end of the turn, after the trade rates are set', async (): Promise<void> => {
     const setup = await setUp(1000),
       city = setup.city({ x: 1, item: Temple }),
@@ -378,5 +421,37 @@ describe('spendTreasury (civ-clone/web-renderer#233)', (): void => {
     expect(strategy.handles(action)).true;
     expect(strategy.attempt(action)).true;
     expect(bought(setup, city)).true;
+  });
+});
+
+describe('the cities that build a ship', (): void => {
+  it('should be the most productive third, and those the rule set says where it does, once defended', async (): Promise<void> => {
+    const setup = await setUp(0),
+      cities = [
+        setup.city({ x: 1, item: Temple, shields: 20 }),
+        setup.city({ x: 3, item: Temple, shields: 9 }),
+        setup.city({ x: 5, item: Temple, shields: 1 }),
+        setup.city({ x: 7, item: Temple, shields: 1, defended: false }),
+      ],
+      builders = (): number[] =>
+        cities
+          .filter((city: City): boolean =>
+            civ1SpaceRacePolicy.buildsParts(
+              setup.dependencies,
+              createVictoryDependencies(),
+              city
+            )
+          )
+          .map((city: City): number => cities.indexOf(city));
+
+    expect(builders()).to.eql([0, 1]);
+
+    setup.game.rules.register(
+      new BuildsSpaceshipParts(
+        new Effect((city: City): boolean => city !== cities[0])
+      )
+    );
+
+    expect(builders()).to.eql([1, 2]);
   });
 });

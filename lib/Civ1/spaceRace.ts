@@ -65,6 +65,7 @@ import Slot from '@civ-clone/core-spaceship/Slot';
 import Spaceship from '@civ-clone/core-spaceship/Spaceship';
 import VictoryDependencies from '@civ-clone/base-strategy-victory/lib/VictoryDependencies';
 import Wonder from '@civ-clone/core-wonder/Wonder';
+import { buildsSpaceshipParts } from '@civ-clone/base-strategy-ai/Rules/BuildsSpaceshipParts';
 import { rankings } from '@civ-clone/core-power/lib/rank';
 import { endYear } from '@civ-clone/civ1-game-end/lib/scoring';
 import { levelOf } from '@civ-clone/civ1-difficulty/level';
@@ -431,8 +432,15 @@ export const createCiv1SpaceRacePolicy = (
     ) ?? null,
 
   // The most productive third of the player's cities (at least one), each making at least 5 shields: parts cost 80 to
-  //  320, too much for a small city. A city still wanting defenders builds those first.
+  //  320, too much for a small city. A city still wanting defenders builds those first. Where the rule set says which
+  //  cities do (base-strategy-ai's `BuildsSpaceshipParts`, Civilization II's), those, defenders first all the same.
   buildsParts: (dependencies, victoryDependencies, city) => {
+    const ruled = buildsSpaceshipParts(dependencies.ruleRegistry, city);
+
+    if (ruled !== null) {
+      return ruled && !wantsDefender(dependencies, civ1Knowledge, city);
+    }
+
     const cities = citiesByProduction(dependencies, city.player()),
       index = cities.indexOf(city);
 

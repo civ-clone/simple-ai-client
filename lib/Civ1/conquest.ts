@@ -40,6 +40,7 @@ import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import Spaceship from '@civ-clone/core-spaceship/Spaceship';
+import { VictoryGoal } from '@civ-clone/base-strategy-victory/lib/goal';
 import VictoryDependencies from '@civ-clone/base-strategy-victory/lib/VictoryDependencies';
 import { continentOf } from '../City/explorers';
 import { isCapital } from './defence';
@@ -356,6 +357,26 @@ export const civ1ConquestPolicy: ConquestPolicy = {
 };
 
 export default civ1ConquestPolicy;
+
+/**
+ * `conquest`, weighing nothing while `space` weighs something where the rule set's own computer players race for space
+ * (`rulesPlaySpaceRace`, Civilization II's): those build and research for their ships whatever war they're winning, each
+ * city's part weighed against its other builds alone. For the strategies that do, not for the campaign itself, which
+ * goes on beside them.
+ */
+export const givingWayToSpace = (
+  conquest: VictoryGoal,
+  space: VictoryGoal
+): VictoryGoal => ({
+  name: conquest.name,
+  advances: (dependencies, victoryDependencies, player) =>
+    conquest.advances(dependencies, victoryDependencies, player),
+  weight: (dependencies, victoryDependencies, player) =>
+    rulesPlaySpaceRace(dependencies.ruleRegistry) &&
+    space.weight(dependencies, victoryDependencies, player) > 0
+      ? 0
+      : conquest.weight(dependencies, victoryDependencies, player),
+});
 
 // While a campaign is on, twice the attackers.
 export const conquestProductionPolicy: ProductionPolicy = {
