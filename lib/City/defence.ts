@@ -183,10 +183,20 @@ export const wantsMartialLawUnit = (
   dependencies: Dependencies,
   knowledge: Knowledge,
   city: City,
-  yields: Yield[] = city.yields()
-): boolean =>
-  martialLawUnitsIn(city, yields).length <
-  martialLawUnitsWanted(dependencies, knowledge, city, yields);
+  yields?: Yield[]
+): boolean => {
+  // None are wanted where the government has no martial law, whatever the city's yields, which aren't cheap.
+  if (knowledge.martialLaw.limit(dependencies, city) <= 0) {
+    return false;
+  }
+
+  const cityYields = yields ?? city.yields();
+
+  return (
+    martialLawUnitsIn(city, cityYields).length <
+    martialLawUnitsWanted(dependencies, knowledge, city, cityYields)
+  );
+};
 
 // Whether `city` wants another unit in it: a defender, or a unit for martial law to use.
 export const wantsUnit = (
@@ -204,6 +214,11 @@ export const keepsOrder = (
   city: City,
   unit: Unit
 ): boolean => {
+  // Asked of every unit waiting in a city, so only where there's martial law to use it (civ-clone/web-renderer#315).
+  if (knowledge.martialLaw.limit(dependencies, city) <= 0) {
+    return false;
+  }
+
   const yields = city.yields(),
     inUse = martialLawUnitsIn(city, yields);
 
