@@ -5,6 +5,7 @@ import {
   Trireme,
   Warrior,
 } from '@civ-clone/civ1-unit/Units';
+import OverseasReach from '@civ-clone/base-leader-personality/Rules/Player/OverseasReach';
 import OverseasSettlers from '@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers';
 import Effect from '@civ-clone/core-rule/Effect';
 import Tile from '@civ-clone/core-world/Tile';
@@ -44,6 +45,7 @@ import {
   planGarrison,
   planInvasion,
   planPassenger,
+  reachesOverseas,
   settlesOverseas,
   travel,
 } from '../lib/Unit/overseas';
@@ -945,5 +947,51 @@ describe('overseas (civ-clone/web-renderer#211, #374)', (): void => {
         new Warrior(null, player, world.get(1, 1), game.rules)
       )
     ).false;
+  });
+
+  it("leaves at home the founders of the cities a leader who stays ashore won't send, once it has three (civ-clone/web-renderer#2361)", async (): Promise<void> => {
+    const { dependencies, game, player, port, world } = await setUp(),
+      cities = [
+        port,
+        ...[
+          [0, 0],
+          [0, 4],
+        ].map(
+          ([x, y]): City =>
+            new City(player, world.get(x, y), '', game.rules, game.workedTiles)
+        ),
+      ],
+      sending = (): number =>
+        cities.filter((city: City): boolean =>
+          reachesOverseas(dependencies, player, city)
+        ).length;
+
+    // Ids of their own, as the share is picked by id.
+    cities.forEach((city: City, index: number): void => {
+      Object.assign(city, { id: (): string => `City-${index}` });
+      if (!game.cities.includes(city)) {
+        game.cities.register(city);
+      }
+    });
+
+    expect(sending()).equal(3);
+
+    let reach = 0;
+
+    game.rules.register(new OverseasReach(new Effect(() => reach)));
+
+    expect(sending()).equal(0);
+    // Nothing holds back a founder with no city.
+    expect(reachesOverseas(dependencies, player, null)).true;
+
+    reach = 1;
+
+    expect(sending()).equal(3);
+
+    // A player with fewer cities isn't held to a small island.
+    reach = 0;
+    game.cities.unregister(cities[2]);
+
+    expect(sending()).equal(3);
   });
 });

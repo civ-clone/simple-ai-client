@@ -17,6 +17,7 @@ import { hasPowerOver, isEnemy, powerOf, rivalOf } from '../Player/rivals';
 import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/AttackConfidence';
 import { militaryStrength } from '@civ-clone/core-power/lib/strength';
 import { product, sum } from '@civ-clone/base-leader-personality/lib/combine';
+import OverseasReach from '@civ-clone/base-leader-personality/Rules/Player/OverseasReach';
 import OverseasSettlers from '@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers';
 import Action from '@civ-clone/core-unit/Action';
 import City from '@civ-clone/core-city/City';
@@ -398,9 +399,9 @@ export const mustered = (
   );
 };
 
-// A number from 0 to 99 for `unit`, the same every turn, to pick a share of a player's units by.
-const shareOf = (unit: Unit): number =>
-  [...unit.id()].reduce(
+// A number from 0 to 99 for `item`, the same every turn, to pick a share of a player's units or cities by.
+const shareOf = (item: Unit | City): number =>
+  [...item.id()].reduce(
     (hash: number, character: string): number =>
       (hash * 31 + character.charCodeAt(0)) % 100,
     7
@@ -443,6 +444,23 @@ export const settlesOverseas = (
   shareOf(unit) <
     100 * sum(dependencies.ruleRegistry, OverseasSettlers, player) &&
   homeIsFillingUp(dependencies, player, memory, unit);
+
+// How many cities a player has before its leader's reluctance to cross the sea counts: a player on an island too small for
+//  more would otherwise never leave it (civ-clone/web-renderer#632).
+export const RELUCTANT_CITIES = 3;
+
+// Whether founders from `city` cross the sea for a site when there are none left at home: for a leader who stays ashore,
+//  those of only a share of its cities (`OverseasReach`, civ-clone/web-renderer#2361). It goes by the city, so that one
+//  whose founders wouldn't go doesn't build them for it. A founder with no city always goes.
+export const reachesOverseas = (
+  dependencies: Dependencies,
+  player: Player,
+  city: City | null
+): boolean =>
+  city === null ||
+  dependencies.cityRegistry.getByPlayer(player).length < RELUCTANT_CITIES ||
+  shareOf(city) <
+    100 * product(dependencies.ruleRegistry, OverseasReach, player);
 
 // The passengers waiting in `port`.
 export const waitingAt = (memory: Memory, port: City): [Unit, Passenger][] =>

@@ -246,7 +246,11 @@ describe("a person's unseen cities (civ-clone/web-renderer#174)", (): void => {
 
     game.rules.register(new WarStrain(new Effect(() => strain)));
 
-    // Always one, even with a single city.
+    // One for each three cities, so none for a player with one.
+    expect(takesTheField(dependencies, unit)).false;
+
+    strain = 1;
+
     expect(takesTheField(dependencies, unit)).true;
 
     const out = addUnit(Horseman, 1, 1);
@@ -255,7 +259,7 @@ describe("a person's unseen cities (civ-clone/web-renderer#174)", (): void => {
     // The one out already carries on.
     expect(takesTheField(dependencies, out)).true;
 
-    // One city over a half is two at once.
+    // One city over a half is two at once: one more.
     strain = 0.5;
 
     expect(takesTheField(dependencies, unit)).true;

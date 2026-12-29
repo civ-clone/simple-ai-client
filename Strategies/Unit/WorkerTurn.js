@@ -66,7 +66,11 @@ class WorkerTurn extends AIStrategy_1.default {
             !(0, moveUnit_1.hasStepWorthTaking)(this.dependencies(), player, memory, this.knowledge(), unit)) {
             // A city site on another landmass, with nothing to do here: it goes overseas (`lib/Unit/overseas`,
             //  civ-clone/web-renderer#374), from its port.
-            const passenger = (0, overseas_1.planPassenger)(this.dependencies(), player, memory, unit, 'founder', memory.targets.goodSitesForCities);
+            //  Not one of a leader's who stays ashore (`reachesOverseas`), unless it's on its way.
+            const passenger = (0, overseas_1.isPassenger)(memory, unit) ||
+                (0, overseas_1.reachesOverseas)(this.dependencies(), player, unit.city())
+                ? (0, overseas_1.planPassenger)(this.dependencies(), player, memory, unit, 'founder', memory.targets.goodSitesForCities)
+                : null;
             if (passenger) {
                 if (!(0, overseas_1.travel)(this.dependencies(), player, memory, unit, passenger)) {
                     await (0, moveUnit_1.default)(this.dependencies(), player, memory, this.knowledge(), unit);
