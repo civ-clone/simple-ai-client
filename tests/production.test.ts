@@ -239,10 +239,13 @@ describe('buildItemInCity', (): void => {
     const setUpFirst = async ({
       first,
       site = true,
+      enemy = false,
       ...options
     }: {
       first: boolean | null;
       site?: boolean;
+      enemy?: boolean;
+      map?: string;
       defended?: boolean;
       size?: number;
     }): Promise<unknown> => {
@@ -252,6 +255,15 @@ describe('buildItemInCity', (): void => {
 
       if (site) {
         setup.targets.goodSitesForCities.push(setup.world.get(3, 4));
+      }
+
+      if (enemy) {
+        new Warrior(
+          null,
+          new Player(setup.game.rules),
+          setup.city.tile().getNeighbours()[0],
+          setup.game.rules
+        );
       }
 
       if (first !== null) {
@@ -271,6 +283,20 @@ describe('buildItemInCity', (): void => {
 
     it('should build the defender the city is missing before them', async (): Promise<void> => {
       expect(await setUpFirst({ first: true, defended: false })).equal(Warrior);
+    });
+
+    it('should not build them with no site for them to go to, nor work on the land', async (): Promise<void> => {
+      // An island of the city's one tile.
+      const island = '10O10O1O1G8O10O10O';
+
+      expect(
+        await setUpFirst({ first: true, site: false, map: island })
+      ).not.equal(Settlers);
+      expect(await setUpFirst({ first: true, site: false })).equal(Settlers);
+    });
+
+    it('should not build them with an enemy at the city', async (): Promise<void> => {
+      expect(await setUpFirst({ first: true, enemy: true })).equal(Warrior);
     });
 
     it('should not build them in a city of one citizen', async (): Promise<void> => {

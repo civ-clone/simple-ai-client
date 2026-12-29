@@ -24,6 +24,9 @@ import { Game } from '@civ-clone/core-game/Game';
 import { IBuildable } from '@civ-clone/core-city-build/Buildable';
 import { Irrigation } from '@civ-clone/civ1-world/TileImprovements';
 import Memory from '@civ-clone/base-strategy-ai/lib/Memory';
+import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
+import ProductionFunding from '@civ-clone/base-strategy-ai/Rules/ProductionFunding';
+import Effect from '@civ-clone/core-rule/Effect';
 import { PendingEffect } from '@civ-clone/core-pending-effect';
 import Player from '@civ-clone/core-player/Player';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
@@ -325,6 +328,28 @@ describe('PreventDisorder', (): void => {
     expect(cityBuild.building()!.item()).to.equal(Temple);
     expect(cityBuild.progress().value()).to.equal(25);
     expect(treasury.value()).to.equal(700);
+  });
+
+  it('should not hurry it where the rule set pays into the build, so the city is paid for once', async (): Promise<void> => {
+    const setup = await setUp(),
+      { city, game, player } = setup,
+      treasury = game.playerTreasuries.getByPlayer(player)[0];
+
+    game.rules.register(
+      new ProductionFunding(
+        new Effect((funded: City, from: PlayerTreasury) =>
+          from === treasury ? { shields: 100, cost: 100 } : null
+        )
+      )
+    );
+    game.pendingEffects.register(new PendingEffect(CIVIL_DISORDER, city));
+    treasury.set(800);
+
+    await setup.afterTurn();
+
+    expect(game.cityBuilds.getByCity(city).building()!.item()).to.equal(Temple);
+    expect(game.cityBuilds.getByCity(city).progress().value()).to.equal(0);
+    expect(treasury.value()).to.equal(800);
   });
 
   it('should buy the whole improvement when an eighth of the treasury covers it', async (): Promise<void> => {

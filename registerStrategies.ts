@@ -18,6 +18,7 @@ import {
 } from '@civ-clone/base-strategy-victory/lib/VictoryDependencies';
 import civ1ConquestPolicy, {
   conquestProductionPolicy,
+  givingWayToSpace,
 } from './lib/Civ1/conquest';
 import {
   createCiv1SpaceRacePolicy,
@@ -57,6 +58,7 @@ import Strategy from '@civ-clone/core-strategy/Strategy';
 import SurveyTargets from './Strategies/Turn/SurveyTargets';
 import SettleHere from './Strategies/Unit/SettleHere';
 import TerrainWork from '@civ-clone/base-strategy-terrain-work/Strategies/Unit/TerrainWork';
+import terrainWork from '@civ-clone/base-strategy-terrain-work/lib/Unit/terrainWork';
 import TradeRates from './Strategies/Turn/TradeRates';
 import UnloadTransport from './Strategies/Unit/UnloadTransport';
 import WaitForCarrier from './Strategies/Unit/WaitForCarrier';
@@ -102,7 +104,10 @@ export const createStrategies = (
     ),
     spaceRace = spaceRaceGoal(civ1SpaceRacePolicy),
     conquest = conquestGoal(civ1ConquestPolicy),
-    goals = [spaceRace, conquest];
+    goals = [spaceRace, conquest],
+    // For the ship and the advances it needs: a campaign doesn't hold them back where the rule set's own computer players
+    //  race for space.
+    shipGoals = [spaceRace, givingWayToSpace(conquest, spaceRace)];
 
   return [
     // `BeforeTurn`, all of them in turn. What the disorder policy notes of the player's cities comes first, before
@@ -131,7 +136,17 @@ export const createStrategies = (
       civ1TerrainPolicy,
       travelToPathEnd
     ),
-    new WorkerTurn(dependencies, knowledge),
+    new WorkerTurn(dependencies, knowledge, (player, memory, unit, actions) =>
+      terrainWork(
+        dependencies,
+        player,
+        memory,
+        civ1TerrainPolicy,
+        unit,
+        actions,
+        () => travelToPathEnd(dependencies, player, memory, knowledge, unit)
+      )
+    ),
     // A damaged unit heals before it garrisons, goes on a mission or stands down: only a ruleset that deals damage
     //  (Civ2) ever has one.
     new RetreatToHeal(dependencies, knowledge),
@@ -158,7 +173,7 @@ export const createStrategies = (
       dependencies,
       knowledge,
       spaceRace,
-      goals,
+      shipGoals,
       civ1SpaceRacePolicy,
       victoryDependencies
     ),
@@ -167,7 +182,12 @@ export const createStrategies = (
         ? conquestProductionPolicy
         : defaultProductionPolicy
     ),
-    new ResearchForGoal(dependencies, knowledge, goals, victoryDependencies),
+    new ResearchForGoal(
+      dependencies,
+      knowledge,
+      shipGoals,
+      victoryDependencies
+    ),
     new ChooseResearch(dependencies, knowledge),
     new ChooseGovernment(dependencies, knowledge),
     // `chooseFromList`.

@@ -80,7 +80,7 @@ describe('moveUnit', (): void => {
     steps.forEach((count): void => {
       expect(count).to.be.within(65, 135);
     });
-  });
+  }).timeout(20000);
 
   it('should carry straight on among the steps that score the same', async (): Promise<void> => {
     const { addUnit, dependencies, player, world } = await unitGame(

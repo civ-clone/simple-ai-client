@@ -28,6 +28,9 @@ export interface TradeRateState {
   // Steps of luxuries to add beyond the original's, for cities the AI couldn't otherwise keep out of disorder. Still
   //  no more than `MAX_LUXURIES`.
   extraLuxuries?: number;
+  // The science the rule set wants, given the luxuries the AI has settled on (`ScienceRateWanted`, Civ2's), or `null`
+  //  for step 5's own. Civ1's rule sets have none.
+  scienceWanted?: (luxuries: number) => number | null;
 }
 
 export const MAX_LUXURIES = 4;
@@ -68,6 +71,7 @@ export const tradeRates = ({
   scienceBias,
   scienceStopped,
   extraLuxuries = 0,
+  scienceWanted = () => null,
 }: TradeRateState): Rates => {
   const scienceAndTax = rates.science + rates.tax;
 
@@ -90,9 +94,10 @@ export const tradeRates = ({
 
   const science = scienceStopped
     ? 0
-    : scienceBias +
-      Math.floor((10 - luxuries) / 2) +
-      (gold > turn + 100 ? 1 : 0);
+    : scienceWanted(luxuries) ??
+      scienceBias +
+        Math.floor((10 - luxuries) / 2) +
+        (gold > turn + 100 ? 1 : 0);
 
   return {
     luxuries,

@@ -44,6 +44,7 @@ const StartRevolution_1 = require("./Strategies/Civ1/StartRevolution");
 const SurveyTargets_1 = require("./Strategies/Turn/SurveyTargets");
 const SettleHere_1 = require("./Strategies/Unit/SettleHere");
 const TerrainWork_1 = require("@civ-clone/base-strategy-terrain-work/Strategies/Unit/TerrainWork");
+const terrainWork_1 = require("@civ-clone/base-strategy-terrain-work/lib/Unit/terrainWork");
 const TradeRates_1 = require("./Strategies/Turn/TradeRates");
 const UnloadTransport_1 = require("./Strategies/Unit/UnloadTransport");
 const WaitForCarrier_1 = require("./Strategies/Unit/WaitForCarrier");
@@ -72,7 +73,10 @@ const createStrategies = (dependencies, civ1 = knowledge_1.default, victoryDepen
     (0, citySites_1.default)((0, fuel_1.default)(civ1)), victoryDependencies, defence_1.isCapital), 
     // What the ship needs comes from the game's requirements; where its ship isn't Civ1's, it plays for space only on the
     //  rule set's own computer players' terms (`rulesPlaySpaceRace`), and otherwise never.
-    civ1SpaceRacePolicy = (0, spaceRace_1.createCiv1SpaceRacePolicy)(dependencies.requirementRegistry, undefined, layoutRegistry, dependencies.ruleRegistry), spaceRace = (0, SpaceRacePolicy_1.spaceRaceGoal)(civ1SpaceRacePolicy), conquest = (0, ConquestPolicy_1.conquestGoal)(conquest_1.default), goals = [spaceRace, conquest];
+    civ1SpaceRacePolicy = (0, spaceRace_1.createCiv1SpaceRacePolicy)(dependencies.requirementRegistry, undefined, layoutRegistry, dependencies.ruleRegistry), spaceRace = (0, SpaceRacePolicy_1.spaceRaceGoal)(civ1SpaceRacePolicy), conquest = (0, ConquestPolicy_1.conquestGoal)(conquest_1.default), goals = [spaceRace, conquest], 
+    // For the ship and the advances it needs: a campaign doesn't hold them back where the rule set's own computer players
+    //  race for space.
+    shipGoals = [spaceRace, (0, conquest_1.givingWayToSpace)(conquest, spaceRace)];
     return [
         // `BeforeTurn`, all of them in turn. What the disorder policy notes of the player's cities comes first, before
         //  anything changes them (a revolution, their workers).
@@ -95,7 +99,7 @@ const createStrategies = (dependencies, civ1 = knowledge_1.default, victoryDepen
         // Where the rule set has Settlers found a city they'd never set out for (Civ1: up against a person's city).
         new SettleHere_1.default(dependencies, knowledge),
         new TerrainWork_1.default(dependencies, (0, citySites_1.default)(knowledge, (0, citySites_1.enoughWorkersWithout)(terrain_1.civ1TerrainPolicy)), terrain_1.civ1TerrainPolicy, moveUnit_1.travelToPathEnd),
-        new WorkerTurn_1.default(dependencies, knowledge),
+        new WorkerTurn_1.default(dependencies, knowledge, (player, memory, unit, actions) => (0, terrainWork_1.default)(dependencies, player, memory, terrain_1.civ1TerrainPolicy, unit, actions, () => (0, moveUnit_1.travelToPathEnd)(dependencies, player, memory, knowledge, unit))),
         // A damaged unit heals before it garrisons, goes on a mission or stands down: only a ruleset that deals damage
         //  (Civ2) ever has one.
         new RetreatToHeal_1.default(dependencies, knowledge),
@@ -110,11 +114,11 @@ const createStrategies = (dependencies, civ1 = knowledge_1.default, victoryDepen
         new StandDown_1.default(dependencies, knowledge, standDown_1.default),
         // The other mandatory choices.
         new BuildExplorerShip_1.default(dependencies, knowledge),
-        new BuildSpaceship_1.default(dependencies, knowledge, spaceRace, goals, civ1SpaceRacePolicy, victoryDependencies),
+        new BuildSpaceship_1.default(dependencies, knowledge, spaceRace, shipGoals, civ1SpaceRacePolicy, victoryDependencies),
         new ChooseProduction_1.default(dependencies, knowledge, (player) => (0, goal_1.goalFor)(goals, dependencies, victoryDependencies, player) === conquest
             ? conquest_1.conquestProductionPolicy
             : buildItemInCity_1.defaultProductionPolicy),
-        new ResearchForGoal_1.default(dependencies, knowledge, goals, victoryDependencies),
+        new ResearchForGoal_1.default(dependencies, knowledge, shipGoals, victoryDependencies),
         new ChooseResearch_1.default(dependencies, knowledge),
         new ChooseGovernment_1.default(dependencies, knowledge),
         // `chooseFromList`.

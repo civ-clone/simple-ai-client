@@ -12,8 +12,13 @@
 // Nothing else: other units are only built when a city can make them soon, and anything else a ruleset lets a city
 //  build (Civ1's spaceship parts) isn't an improvement.
 //
+// Where the rule set has computer players pay a little into each city's build every turn instead (base-strategy-ai's
+//  `ProductionFunding`, Civilization II's), only a defender a city needs is bought whole, and then each city gets its
+//  share.
+//
 // As in v474.05 (OpenCivOne `CityWorker.cs`, where the AI buys only into a build with shields in it already), nothing
 //  is bought before the city has put a shield into it: the ruleset charges double for a build not yet started.
+import isFunded from './isFunded';
 import { hasTrait } from '@civ-clone/core-unit/traits';
 import Terraforms from '@civ-clone/base-unit-trait-terraforms/Terraforms';
 import BuildItem from '@civ-clone/core-city-build/BuildItem';
@@ -28,6 +33,9 @@ import Unit from '@civ-clone/core-unit/Unit';
 import Wonder from '@civ-clone/core-wonder/Wonder';
 import Yield from '@civ-clone/core-yield/Yield';
 import { netShields } from './buildTime';
+import ProductionFunding, {
+  productionFunding,
+} from '@civ-clone/base-strategy-ai/Rules/ProductionFunding';
 import { isDefenderType, wantsDefender, wantsMartialLawUnit } from './defence';
 
 // The ruleset's part. `Civ1/spending` has Civ1's.
@@ -189,6 +197,43 @@ export const purchases = (
     );
 };
 
+// Pays into what each of the player's cities is building what the rule set says, if it says, or takes out what it has too
+//  many of. Returns what was spent, less what was paid back.
+export const fundProduction = (
+  dependencies: Dependencies,
+  player: Player
+): number => {
+  if (dependencies.ruleRegistry.get(ProductionFunding).length === 0) {
+    return 0;
+  }
+
+  let spent = 0;
+
+  dependencies.cityRegistry.getByPlayer(player).forEach((city: City): void =>
+    dependencies.playerTreasuryRegistry
+      .getByPlayer(player)
+      .forEach((treasury: PlayerTreasury): void => {
+        const funding = productionFunding(
+          dependencies.ruleRegistry,
+          city,
+          treasury
+        );
+
+        if (funding === null || !funding.shields) {
+          return;
+        }
+
+        dependencies.cityBuildRegistry
+          .getByCity(city)
+          .add(new Yield(funding.shields));
+        treasury.subtract(funding.cost);
+        spent += funding.cost;
+      })
+  );
+
+  return spent;
+};
+
 // Buys what's worth buying, most valuable first, while the treasury holds the price over the policy's reserve. One
 //  that costs too much is passed over for the next. Returns the gold spent.
 export const spendTreasury = (
@@ -202,7 +247,11 @@ export const spendTreasury = (
   let spent = 0;
 
   purchases(dependencies, knowledge, policy, player).forEach(
-    ({ city }: Purchase): void => {
+    ({ city, kind }: Purchase): void => {
+      if (kind !== 'defender' && isFunded(dependencies, city)) {
+        return;
+      }
+
       const price = priceOf(
         dependencies.playerTreasuryRegistry.getByPlayer(player),
         city
@@ -223,7 +272,7 @@ export const spendTreasury = (
     }
   );
 
-  return spent;
+  return spent + fundProduction(dependencies, player);
 };
 
 export default spendTreasury;
