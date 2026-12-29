@@ -2,6 +2,7 @@
 //  each terrain job is worth (`civ1TerrainPolicy`, civ-clone/web-renderer#234), railroads included
 //  (civ-clone/web-renderer#349), and clearing or planting terrain and carrying water to a dry tile
 //  (civ-clone/web-renderer#353, #383, #386, #426, #428).
+import { terrainWorkersWanted } from '@civ-clone/base-strategy-ai/Rules/TerrainWorkersWanted';
 import {
   Desert,
   Forest,
@@ -1700,7 +1701,10 @@ export const civ1TerrainPolicy: TerrainPolicy = {
   //  founder for the keener leaders (`foundersWanted` in `buildItemInCity`), that took the gap between an Expansionist's
   //  cities and a Perfectionist's from 0.45 to 1.4, with more cities and advances overall and 4% fewer citizens
   //  (civ-clone/web-renderer#2361).
+  //
+  // A rule set that says how many itself (`TerrainWorkersWanted`, Civ2's) is asked instead.
   workersWanted: (dependencies, player) =>
+    terrainWorkersWanted(dependencies.ruleRegistry, player) ??
     Math.floor(
       dependencies.cityRegistry.getByPlayer(player).length /
         (6 * settlingKeenness(dependencies, player)) +
