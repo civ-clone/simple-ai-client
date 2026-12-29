@@ -288,6 +288,18 @@ describe('martial law', (): void => {
     expect(short.city.yields).not.to.have.been.called();
   });
 
+  // Asked of every unit waiting in a city, turn after turn (civ-clone/web-renderer#315).
+  it("should not work out the city's yields to keep order where the government has no martial law", async (): Promise<void> => {
+    const { city, dependencies } = await setUp({ government: Republic }),
+      [unit] = defendersIn(dependencies, city);
+
+    spy.on(city, ['yields']);
+
+    expect(keepsOrder(dependencies, knowledge, city, unit)).false;
+    expect(wantsMartialLawUnit(dependencies, knowledge, city)).false;
+    expect(city.yields).not.to.have.been.called();
+  });
+
   it('should not keep a spare unit where the government has no martial law', async (): Promise<void> => {
     const setup = await setUp({ government: Republic });
 
