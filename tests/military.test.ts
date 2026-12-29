@@ -141,7 +141,12 @@ describe('garrisons (civ-clone/web-renderer#423)', (): void => {
 
       guard = 1.5;
 
-      expect(counts()).eql([2, 2, 3, 5]);
+      // One stays one: a new city isn't held back by its guard.
+      expect(counts()).eql([1, 1, 3, 4]);
+
+      guard = 0.5;
+
+      expect(counts()).eql([1, 1, 1, 2]);
 
       // Never none.
       guard = 0.25;

@@ -110,22 +110,23 @@ export const martialLawUnitsWanted = (
   );
 };
 
-// `defenders`, as the leader of `city`'s player would have it (`HomeGuard`, civ-clone/web-renderer#2361): to the nearest
-//  whole one, and never none where one is wanted.
+// `defenders`, as the leader of `city`'s player would have it (`HomeGuard`, civ-clone/web-renderer#2361): a part of one
+//  rounded back towards `defenders`, and never none where one is wanted. Rounded up, half as many again was two for every
+//  city that wants one, and a leader who guarded its cities spent its first turns on that instead of growing.
 const asGuarded = (
   dependencies: Dependencies,
   city: City,
   defenders: number
-): number =>
-  defenders <= 0
-    ? defenders
-    : Math.max(
-        1,
-        Math.round(
-          defenders *
-            product(dependencies.ruleRegistry, HomeGuard, city.player())
-        )
-      );
+): number => {
+  if (defenders <= 0) {
+    return defenders;
+  }
+
+  const guard = product(dependencies.ruleRegistry, HomeGuard, city.player()),
+    guarded = defenders * guard;
+
+  return Math.max(1, guard > 1 ? Math.floor(guarded) : Math.ceil(guarded));
+};
 
 // How many defenders `city` builds or buys up to: the ruleset's judgement (`Knowledge`, civ-clone/web-renderer#423), as
 //  its player's leader would have it.
