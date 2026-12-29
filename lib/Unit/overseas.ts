@@ -18,7 +18,6 @@ import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/At
 import { militaryStrength } from '@civ-clone/core-power/lib/strength';
 import { product, sum } from '@civ-clone/base-leader-personality/lib/combine';
 import OverseasSettlers from '@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers';
-import SeaAmbition from '@civ-clone/base-leader-personality/Rules/Player/SeaAmbition';
 import Action from '@civ-clone/core-unit/Action';
 import City from '@civ-clone/core-city/City';
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
@@ -28,6 +27,7 @@ import Path from '@civ-clone/core-world-path/Path';
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
+import { claimed, explored } from '../Player/explored';
 import { continentOf } from '../City/explorers';
 import { knowsCity } from '../Player/knownCities';
 import { liveCities } from '../City/liveCities';
@@ -412,8 +412,8 @@ export const SCARCE_SITES = 6;
 // Whether `unit`'s landmass is filling up, with fewer than `SCARCE_SITES` sites left (Dom, on
 //  civ-clone/web-renderer#374). Counting a landmass shared with another player too sent Expansionists away from room
 //  they had at home, and they founded fewer cities.
-//  A seafaring leader counts it as filling up sooner, and one who stays ashore later (`SeaAmbition`,
-//  civ-clone/web-renderer#2361).
+//  Not before the player has explored it: until then it knows of few sites however many there are
+//  (civ-clone/web-renderer#2361).
 const homeIsFillingUp = (
   dependencies: Dependencies,
   player: Player,
@@ -425,8 +425,8 @@ const homeIsFillingUp = (
   return (
     memory.targets.goodSitesForCities.filter((tile: Tile): boolean =>
       home.has(tile)
-    ).length <
-    SCARCE_SITES * product(dependencies.ruleRegistry, SeaAmbition, player)
+    ).length < SCARCE_SITES &&
+    explored(dependencies, player, memory, home, claimed(memory))
   );
 };
 

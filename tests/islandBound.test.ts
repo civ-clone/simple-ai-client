@@ -182,6 +182,22 @@ describe('islandBound (civ-clone/web-renderer#632)', (): void => {
     ambition = 1.125;
     expect(looksToSea(dependencies, player, surveyed(home))).false;
     expect(looksToSea(dependencies, player, surveyed(home.slice(1)))).true;
+    // Not while there's land to explore at home it hasn't seen all of (civ-clone/web-renderer#2361).
+    const unknown = await setUp(twoIslands, 5, 10, [], [[0, 0]]);
+
+    unknown.city(1, 2);
+    unknown.game.rules.register(new SeaAmbition(new Effect(() => 1.5)));
+
+    expect(
+      looksToSea(
+        unknown.dependencies,
+        unknown.player,
+        unknown.surveyed([], [unknown.world.get(1, 0)])
+      )
+    ).false;
+    expect(looksToSea(unknown.dependencies, unknown.player, unknown.surveyed()))
+      .true;
+
     // Sites overseas aren't counted.
     expect(
       looksToSea(
