@@ -34,6 +34,7 @@ import { unitTraits } from '@civ-clone/core-unit/Rules/UnitTraits';
 import Barracks from '@civ-clone/base-city-improvement-barracks/Barracks';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Effect from '@civ-clone/core-rule/Effect';
+import OddsWanted from '@civ-clone/base-leader-personality/Rules/Player/OddsWanted';
 import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/AttackConfidence';
 import Fuel from '@civ-clone/base-unit-fuel/lib/Fuel';
 import { Monarchy } from '@civ-clone/civ1-government/Governments';
@@ -288,6 +289,57 @@ describe('rounds mechanisms', (): void => {
       expect(oddsWanted(dependencies, player, target.tile())).above(
         ATTACK_ODDS
       );
+      expect(score()).below(0);
+    });
+
+    it('should want a better chance for a cautious leader, and a worse one for a bold one, beside its own city too (civ-clone/web-renderer#2361)', async (): Promise<void> => {
+      const setup = await unitGame('30G', 1, 30, Monarchy),
+        { addCity, addUnit, dependencies, player } = setup,
+        memory = dependencies.memoryRegistry.memoryFor(player),
+        rival = new Player(dependencies.ruleRegistry),
+        warrior = addUnit(Warrior, 5, 0),
+        target = rivalUnit(setup, rival, Warrior, 6, 0);
+
+      let wants = 1;
+
+      fightInRounds(setup);
+      warrior.moves().set(1);
+      dependencies.ruleRegistry.register(
+        new OddsWanted(new Effect(() => wants))
+      );
+
+      const odds = attackOdds(dependencies, warrior, target.tile()),
+        wanted = () => oddsWanted(dependencies, player, target.tile()),
+        score = () =>
+          scoreUnitMove(
+            dependencies,
+            player,
+            memory,
+            civ1Knowledge,
+            warrior,
+            target.tile()
+          );
+
+      expect(wanted()).equal(ATTACK_ODDS);
+      expect(score()).below(0);
+
+      // Bold enough that these odds will do, for a move and for a ship or an aircraft.
+      wants = (odds / ATTACK_ODDS) * 0.99;
+
+      expect(strikeWorthTaking(dependencies, warrior, target.tile())).true;
+      expect(score()).above(0);
+
+      addCity(7, 0);
+
+      wants = 1;
+
+      expect(wanted()).equal(DEFEND_CITY_ODDS);
+      expect(score()).above(0);
+
+      // Cautious enough to stay behind the walls.
+      wants = (odds / DEFEND_CITY_ODDS) * 1.01;
+
+      expect(wanted()).above(odds);
       expect(score()).below(0);
     });
   });
