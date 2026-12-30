@@ -57,7 +57,7 @@ export const startingRates = (scienceBias: number): Rates => ({
 export const LUXURY_REDUCTION_BELOW = 10;
 
 // The rates for the turn ahead:
-//  1. luxuries are what science and tax leave;
+//  1. luxuries are what they were, which is what science and tax leave;
 //  2. one more if a city is in disorder and science + tax > 6;
 //  3. one fewer every 4th turn if no city is in disorder or on the edge and science + tax < 10 (v474.05: < 8, see
 //     `LUXURY_REDUCTION_BELOW`);
@@ -76,9 +76,10 @@ export const tradeRates = ({
   extraLuxuries = 0,
   scienceWanted = () => null,
 }: TradeRateState): Rates => {
-  const scienceAndTax = rates.science + rates.tax;
+  // From the luxuries themselves, not from science and tax: those may be fractions, and each rounded on its way here.
+  let luxuries = rates.luxuries;
 
-  let luxuries = toPercent(10 - scienceAndTax);
+  const scienceAndTax = 10 - luxuries;
 
   if (inDisorder && scienceAndTax > 6) {
     luxuries += 1;

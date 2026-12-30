@@ -10,8 +10,9 @@ export declare const foundersAtHome: (
 ) => number;
 /**
  * Whether `player` knows of a site for another city on a landmass it already has one on. Only the sites on the survey's
- *  board count, so not one its Settlers are already heading for, and not one the rule set calls `crowded`: land it takes
- *  for full, where a city may still squeeze in.
+ *  board count, so not one its Settlers are already heading for. Where the rule set judges sites, nor does one it calls
+ *  `crowded`, land it takes for full, where a city may still squeeze in, or one that a city founded since the survey has
+ *  spoilt.
  */
 export declare const roomAtHome: (
   dependencies: Dependencies,

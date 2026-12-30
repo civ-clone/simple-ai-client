@@ -4,7 +4,10 @@ import FoundsCities from '@civ-clone/base-unit-trait-founds-cities/FoundsCities'
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
-import { citySiteWorth } from '@civ-clone/base-strategy-ai/Rules/CitySite';
+import {
+  citySiteWorth,
+  judgesCitySites,
+} from '@civ-clone/base-strategy-ai/Rules/CitySite';
 import { continentOf } from '../City/explorers';
 
 // Every landmass `player` has a city on.
@@ -43,8 +46,9 @@ export const foundersAtHome = (
 
 /**
  * Whether `player` knows of a site for another city on a landmass it already has one on. Only the sites on the survey's
- *  board count, so not one its Settlers are already heading for, and not one the rule set calls `crowded`: land it takes
- *  for full, where a city may still squeeze in.
+ *  board count, so not one its Settlers are already heading for. Where the rule set judges sites, nor does one it calls
+ *  `crowded`, land it takes for full, where a city may still squeeze in, or one that a city founded since the survey has
+ *  spoilt.
  */
 export const roomAtHome = (
   dependencies: Dependencies,
@@ -57,12 +61,16 @@ export const roomAtHome = (
     return false;
   }
 
-  const landmasses = homelands(dependencies, player);
+  const { ruleRegistry } = dependencies,
+    landmasses = homelands(dependencies, player),
+    judged = judgesCitySites(ruleRegistry),
+    isRoomy = (site: Tile): boolean =>
+      !judged || citySiteWorth(ruleRegistry, player, site)?.crowded === false;
 
   return sites.some(
     (site: Tile): boolean =>
       landmasses.some((landmass: Set<Tile>): boolean => landmass.has(site)) &&
-      !citySiteWorth(dependencies.ruleRegistry, player, site)?.crowded
+      isRoomy(site)
   );
 };
 

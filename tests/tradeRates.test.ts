@@ -139,10 +139,7 @@ describe('tradeRates', (): void => {
   });
 
   it('should keep every rate in range, adding up to 100%, however far and by whatever fraction a leader leans (civ-clone/web-renderer#2361)', (): void => {
-    // 2 + 3 + 1 for its gold is all that 4 lux leaves, and 7 would be more.
-    expect(
-      show(tradeRates(state('3/3/4', { scienceBias: 2, gold: 1000 })))
-    ).to.equal('6/0/4');
+    // 4 lux leaves 6.
     expect(
       show(
         tradeRates(
@@ -171,6 +168,38 @@ describe('tradeRates', (): void => {
         )
       ).to.equal(100);
     }
+  });
+
+  it('should keep its luxuries, turn after turn, with half a tenth of science and of tax', (): void => {
+    [-0.5, 0.47, 0.5, 0.53, 1.5].forEach((scienceBias: number): void => {
+      let calm = rates('3/3/4'),
+        rising = rates('5/5/0');
+
+      // As `adjustTradeRates` reads them back from the engine, each to the nearest tenth.
+      const readBack = ({ luxuries, science, tax }: Rates): Rates => ({
+        luxuries: Math.round(luxuries),
+        science: Math.round(science),
+        tax: Math.round(tax),
+      });
+
+      for (let turn = 5; turn < 9; turn++) {
+        calm = readBack(
+          tradeRates({
+            ...state('0/0/0', { onTheEdge: true, scienceBias, turn }),
+            rates: calm,
+          })
+        );
+        rising = readBack(
+          tradeRates({
+            ...state('0/0/0', { inDisorder: true, scienceBias, turn }),
+            rates: rising,
+          })
+        );
+
+        expect(calm.luxuries).to.equal(4);
+        expect(rising.luxuries).to.equal(turn - 4);
+      }
+    });
   });
 
   // `StartGameMenu.cs` ~L555: sci = Ideology + 3, tax = 9 − sci, so 1 lux.

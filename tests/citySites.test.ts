@@ -207,6 +207,11 @@ describe('city sites a rule set judges (CitySite)', (): void => {
 
     expect(wanted()).equal(3);
 
+    // Nor is a tile from the survey that's no site any more.
+    goodSitesForCities.splice(0, 1, setup.world.get(4, 2));
+
+    expect(wanted()).equal(3);
+
     // Whom a careless leader doesn't have work the land can found cities, room or none.
     care = 0.5;
 
