@@ -25,7 +25,7 @@ const isAttacker = (unit: Unit): boolean =>
   isA(unit, Land) && unit.attack().value() > unit.defence().value();
 
 // The tiles found this turn to have a way back to one of a player's cities, and those found to have none, for each kind of
-//  unit: one search answers for every unit along the way, or shut in by the same rivals.
+//  unit: one search answers for every unit shut in by the same rivals.
 let waysBack: {
   turn: number;
   byPlayer: WeakMap<Player, Map<unknown, Map<Tile, boolean>>>;
@@ -84,7 +84,8 @@ const hasWayBack = (dependencies: Dependencies, unit: Unit): boolean => {
     );
 
     if (path) {
-      [unit.tile(), ...path.entries()].forEach((tile) => tiles.set(tile, true));
+      // Not for the tiles on the way: `standDown` tries the cities nearest each unit, which there may be others.
+      tiles.set(unit.tile(), true);
 
       return true;
     }
