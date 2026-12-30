@@ -1,7 +1,11 @@
 import { Horseman, Trireme, Warrior } from '@civ-clone/civ1-unit/Units';
-import takesTheField, { holdsAttackersBack } from '../lib/Unit/takesTheField';
+import takesTheField, { mayInvade } from '../lib/Unit/takesTheField';
+import BasePathFinder from '@civ-clone/simple-world-path/BasePathFinder';
+import City from '@civ-clone/core-city/City';
 import { Despotism } from '@civ-clone/civ1-government/Governments';
 import Effect from '@civ-clone/core-rule/Effect';
+import Player from '@civ-clone/core-player/Player';
+import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import WarStrain from '@civ-clone/base-leader-personality/Rules/Player/WarStrain';
@@ -16,7 +20,7 @@ const setUp = async (
   width: number,
   known: (tile: Tile) => boolean = (): boolean => true
 ) => {
-  const setup = await unitGame(map.repeat(5), 5, width, Despotism, known);
+  const setup = await unitGame(map, 5, width, Despotism, known);
 
   setup.game.rules.register(new WarStrain(new Effect(() => strain)));
 
@@ -32,7 +36,7 @@ describe("a weary leader's attackers (civ-clone/web-renderer#2361)", (): void =>
     // Land the player hasn't seen at the far end of the second island.
     const { addUnit, city, dependencies, takeTurns } = await setUp(
         1,
-        '4G2O9G1O',
+        '4G2O9G1O'.repeat(5),
         16,
         (tile: Tile): boolean => tile.x() < 9 || tile.x() > 14
       ),
@@ -50,7 +54,7 @@ describe("a weary leader's attackers (civ-clone/web-renderer#2361)", (): void =>
   it("don't count once dug in away from home", async (): Promise<void> => {
     const { addUnit, city, dependencies, fortify } = await setUp(
         1,
-        '4G2O3G1O',
+        '4G2O3G1O'.repeat(5),
         10
       ),
       landed = addUnit(Horseman, 7, 2, city),
@@ -66,7 +70,7 @@ describe("a weary leader's attackers (civ-clone/web-renderer#2361)", (): void =>
   it('count from when they are bound overseas to explore, too', async (): Promise<void> => {
     const { addUnit, city, dependencies, player, world } = await setUp(
         1,
-        '4G2O3G1O',
+        '4G2O3G1O'.repeat(5),
         10
       ),
       memory = dependencies.memoryRegistry.memoryFor(player),
@@ -85,7 +89,7 @@ describe("a weary leader's attackers (civ-clone/web-renderer#2361)", (): void =>
   it("don't step out to look around either", async (): Promise<void> => {
     const { addUnit, city, takeTurns } = await setUp(
         8,
-        '4G2O3G1O',
+        '4G2O3G1O'.repeat(5),
         10,
         (tile: Tile): boolean => tile.x() >= 2 && tile.x() <= 4
       ),
@@ -96,19 +100,65 @@ describe("a weary leader's attackers (civ-clone/web-renderer#2361)", (): void =>
     expect(unit.destroyed() || unit.tile() === city.tile()).true;
   });
 
-  it("don't campaign while there are more of them than may be out", async (): Promise<void> => {
-    const { addUnit, city, dependencies, player } = await setUp(
-      1,
-      '4G2O3G1O',
-      10
+  it("aren't held up where a rival's city cuts them off from home", async (): Promise<void> => {
+    // Land one tile wide at x 6-8, with a rival's city on it.
+    const row = '6G3O6G1O',
+      { addUnit, city, dependencies, game, world } = await setUp(
+        8,
+        `${row}${row}15G1O${row}${row}`,
+        16
+      ),
+      unit = addUnit(Horseman, 13, 2, city);
+
+    // Paths that keep out of other players' cities in this game, not in the shared one.
+    class PathFinder extends BasePathFinder {
+      constructor(unit: Unit, start: Tile, end: Tile) {
+        super(unit, start, end, game.rules, game.cities, game.units);
+      }
+    }
+
+    game.pathFinders.unregister(BasePathFinder);
+    game.pathFinders.register(PathFinder);
+
+    expect(takesTheField(dependencies, unit)).false;
+
+    const rival = new Player(game.rules);
+
+    game.playerWorlds.register(new PlayerWorld(rival, world));
+
+    const theirs = new City(
+      rival,
+      world.get(7, 2),
+      '',
+      game.rules,
+      game.workedTiles
     );
 
-    addUnit(Horseman, 3, 2, city);
+    if (!game.cities.includes(theirs)) {
+      game.cities.register(theirs);
+    }
 
-    expect(holdsAttackersBack(dependencies, player)).false;
+    // Looked for once a turn.
+    game.turn.increment();
 
-    addUnit(Horseman, 3, 2, city);
+    expect(takesTheField(dependencies, unit)).true;
+  });
 
-    expect(holdsAttackersBack(dependencies, player)).true;
+  it("don't invade for a leader who may have only one or two out", async (): Promise<void> => {
+    const { addUnit, city, dependencies } = await setUp(
+        0.5,
+        '4G2O3G1O'.repeat(5),
+        10
+      ),
+      few = addUnit(Horseman, 3, 2, city);
+
+    expect(takesTheField(dependencies, few)).true;
+    expect(mayInvade(dependencies, few)).false;
+
+    const many = await setUp(0.25, '4G2O3G1O'.repeat(5), 10);
+
+    expect(
+      mayInvade(many.dependencies, many.addUnit(Horseman, 3, 2, many.city))
+    ).true;
   });
 });

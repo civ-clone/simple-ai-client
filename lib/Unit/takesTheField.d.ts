@@ -9,8 +9,14 @@ export declare const mayExplore: (
   dependencies: Dependencies,
   unit: Unit
 ) => boolean;
-export declare const holdsAttackersBack: (
+export declare const INVADERS_OUT = 3;
+export declare const mayInvade: (
   dependencies: Dependencies,
-  player: Player
+  unit: Unit
+) => boolean;
+export declare const holdsBack: (
+  dependencies: Dependencies,
+  player: Player,
+  perCity: number
 ) => boolean;
 export default takesTheField;

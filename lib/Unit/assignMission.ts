@@ -17,7 +17,7 @@ import { isFounder, planInvasion, planPassenger, travel } from './overseas';
 import { marchesOn } from '../Player/marchesOn';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
-import { mayExplore, takesTheField } from './takesTheField';
+import { mayExplore, mayInvade, takesTheField } from './takesTheField';
 
 export const defendUndefendedCity: Mission = (dependencies, memory, unit) => {
   const { undefendedCities } = memory.targets;
@@ -151,7 +151,7 @@ export const goOverseas: Mission = (dependencies, memory, unit) => {
 // With no enemy city it can reach and nothing to explore on its own landmass, an attacker goes for an enemy city
 //  overseas it's strong enough to take on (`lib/Unit/overseas`, civ-clone/web-renderer#374): first to its port.
 export const invadeOverseas: Mission = (dependencies, memory, unit) => {
-  if (!takesTheField(dependencies, unit)) {
+  if (!mayInvade(dependencies, unit)) {
     return false;
   }
 

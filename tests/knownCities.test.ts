@@ -23,7 +23,7 @@ import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Tile from '@civ-clone/core-world/Tile';
 import civ1Knowledge from '../lib/Civ1/knowledge';
 import { createMemory } from '@civ-clone/base-strategy-ai/lib/Memory';
-import { attackEnemyCity } from '../lib/Unit/assignMission';
+import { attackEnemyCity, attackEnemyUnits } from '../lib/Unit/assignMission';
 import { expect } from 'chai';
 import { knownEnemyCities } from '../lib/Player/rivals';
 import { knowsUnseen } from '../lib/Player/knownCities';
@@ -225,6 +225,28 @@ describe("a person's unseen cities (civ-clone/web-renderer#174)", (): void => {
     caution = 0;
 
     expect(marches()).true;
+
+    // Nor by a leader too weary of war to send anybody (`WarStrain`), its units or its enemies'.
+    let strain = 8;
+
+    game.rules.register(new WarStrain(new Effect(() => strain)));
+
+    const hunts = (): boolean => {
+      memory.unitPathData.delete(unit);
+      memory.targets.enemyUnitsToAttack = [addUnit(Warrior, 1, 2).tile()];
+
+      return attackEnemyUnits(dependencies, memory, unit);
+    };
+
+    new City(player, unit.tile(), 'Home', game.rules, game.workedTiles);
+
+    expect(marches()).false;
+    expect(hunts()).false;
+
+    strain = 0;
+
+    expect(marches()).true;
+    expect(hunts()).true;
   });
 
   it('are marched on by no more attackers at once than a weary leader has in the field (civ-clone/web-renderer#2361)', async (): Promise<void> => {

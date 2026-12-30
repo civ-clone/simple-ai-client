@@ -3,6 +3,7 @@ import civ1ConquestPolicy, {
   MUSTER_ATTACKERS,
   MUSTER_WAIT,
 } from '../lib/Civ1/conquest';
+import WarStrain from '@civ-clone/base-leader-personality/Rules/Player/WarStrain';
 import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/AttackConfidence';
 import { CityWalls } from '@civ-clone/civ1-city-improvement/CityImprovements';
 import Criterion from '@civ-clone/core-rule/Criterion';
@@ -154,7 +155,12 @@ describe('Civ1 conquest', (): void => {
   describe('weight', (): void => {
     // `player` holding `ours` of the world's standing cities, beside `theirs`, and `razed` destroyed ones still in the
     //  registry; with no sites left to settle.
-    const weightAt = (ours: number, theirs: number, razed: number = 0) => {
+    const weightAt = (
+      ours: number,
+      theirs: number,
+      razed: number = 0,
+      strain: number = 0
+    ) => {
       const rules = new RuleRegistry(),
         player = new Player(rules),
         city = (destroyed: boolean) => ({
@@ -168,8 +174,11 @@ describe('Civ1 conquest', (): void => {
           ...new Array(razed).fill(null).map(() => city(true)),
         ];
 
+      rules.register(new WarStrain(new Effect(() => strain)));
+
       return civ1ConquestPolicy.weight(
         createDependencies({
+          ruleRegistry: rules,
           cityRegistry: {
             entries: () => cities,
             getByPlayer: () => own,
@@ -194,6 +203,12 @@ describe('Civ1 conquest', (): void => {
 
     it('counts only the cities still standing', (): void => {
       expect(weightAt(3, 1, 10)).to.equal(CONQUEST_WEIGHT);
+    });
+
+    it("is nothing for a leader too weary of war to have a campaign's attackers out at once (civ-clone/web-renderer#2361)", (): void => {
+      expect(weightAt(3, 1, 0, 0.5)).to.equal(CONQUEST_WEIGHT);
+      expect(weightAt(3, 1, 0, 0.6)).to.equal(0);
+      expect(weightAt(3, 1, 0, 8)).to.equal(0);
     });
   });
 });

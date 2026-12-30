@@ -11,8 +11,8 @@
 //  the next. Its target is its rival's (`lib/Player/rivals`) on a landmass where it has a city: an overseas rival is
 //  left to the invasions of `lib/Unit/overseas`.
 //
-// A leader weary enough of war to keep some of its attackers at home (`WarStrain`, civ-clone/web-renderer#2361) doesn't
-//  campaign: attackers gather and go together here, and only a few of them would.
+// A leader too weary of war to have the attackers a campaign builds out at once (`WarStrain`,
+//  civ-clone/web-renderer#2361) doesn't campaign: they gather and go together here, and only some of them could.
 //
 // The target is the rival's city nearest the player's own, one without City Walls counting as `WALLS_DISTANCE` nearer.
 //  Attackers gather in the player's city nearest it, and go once there are `MUSTER_ATTACKERS` of them with
@@ -60,7 +60,7 @@ import {
 } from './buildItemInCity';
 import { militaryStrength } from '@civ-clone/core-power/lib/strength';
 import { product } from '@civ-clone/base-leader-personality/lib/combine';
-import { holdsAttackersBack } from '../Unit/takesTheField';
+import { holdsBack } from '../Unit/takesTheField';
 
 export const CONQUEST_FROM = 0.5;
 export const CONQUEST_AT = 0.75;
@@ -83,6 +83,16 @@ const attackerAdvances: (typeof Advance)[] = [
   Metallurgy,
   Automobile,
 ];
+
+// While a campaign is on, twice the attackers.
+export const conquestProductionPolicy: ProductionPolicy = {
+  ...defaultProductionPolicy,
+  attackersPerCity: defaultProductionPolicy.attackersPerCity * 2,
+};
+
+// Whether `player`'s leader is too weary of war to campaign.
+const tooWeary = (dependencies: Dependencies, player: Player): boolean =>
+  holdsBack(dependencies, player, conquestProductionPolicy.attackersPerCity);
 
 const knows = (
   dependencies: Dependencies,
@@ -178,7 +188,7 @@ const shipCapitalsOf = (
         )
       ),
     cities = (
-      holdsAttackersBack(dependencies, player)
+      tooWeary(dependencies, player)
         ? []
         : knownEnemyCities(dependencies, player)
     )
@@ -213,7 +223,7 @@ const weightOf = (dependencies: Dependencies, player: Player): number => {
     weight =
       share < CONQUEST_FROM ||
       expanding(dependencies, player) ||
-      holdsAttackersBack(dependencies, player)
+      tooWeary(dependencies, player)
         ? 0
         : CONQUEST_WEIGHT *
           Math.min(1, (share - CONQUEST_FROM) / (CONQUEST_AT - CONQUEST_FROM));
@@ -235,7 +245,7 @@ const targetOf = (dependencies: Dependencies, player: Player): City | null => {
     return known.target;
   }
 
-  const rival = holdsAttackersBack(dependencies, player)
+  const rival = tooWeary(dependencies, player)
       ? null
       : rivalOf(dependencies, player),
     cities = dependencies.cityRegistry.getByPlayer(player),
@@ -401,9 +411,3 @@ export const givingWayToSpace = (
       ? 0
       : conquest.weight(dependencies, victoryDependencies, player),
 });
-
-// While a campaign is on, twice the attackers.
-export const conquestProductionPolicy: ProductionPolicy = {
-  ...defaultProductionPolicy,
-  attackersPerCity: defaultProductionPolicy.attackersPerCity * 2,
-};

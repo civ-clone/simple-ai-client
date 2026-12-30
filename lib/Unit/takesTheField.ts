@@ -2,16 +2,18 @@
 //  attackers out at once (`WarStrain`): its cities divided by the strain, so none while it has too few. An attacker is
 //  out once it has left the player's cities, whatever for, and from when it's bound overseas, so that a load of them
 //  can't gather in port. The rest neither fight nor explore (`mayExplore`): they stay in the player's cities, or go back
-//  to them. One with no way back, such as one landed overseas, is never held up: it would wait there for good. With no
+//  to them. One with no way back, landed overseas or cut off by a rival, is never held up: it would wait there for good.
+//  Nor is one held back from going to defend: with a founder, or to a city short of defenders (`standDown`). With no
 //  such rule, or a leader who feels none, there's no limit.
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
 import { Land } from '@civ-clone/library-unit/Types';
 import Player from '@civ-clone/core-player/Player';
+import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import WarStrain from '@civ-clone/base-leader-personality/Rules/Player/WarStrain';
+import { citiesInReach, firstPath } from './standDown';
 import { isA } from '@civ-clone/core-unit/traits';
 import { overseasStateFor } from './overseas';
-import reachableTiles from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
 import { sum } from '@civ-clone/base-leader-personality/lib/combine';
 
 const inOwnCity = (dependencies: Dependencies, unit: Unit): boolean =>
@@ -21,16 +23,33 @@ const inOwnCity = (dependencies: Dependencies, unit: Unit): boolean =>
 const isAttacker = (unit: Unit): boolean =>
   isA(unit, Land) && unit.attack().value() > unit.defence().value();
 
-// Whether `unit` could walk back to one of its player's cities.
-const hasWayBack = (dependencies: Dependencies, unit: Unit): boolean => {
-  const reachable = reachableTiles(unit, dependencies.turn.value());
+const waysBack = new WeakMap<
+  Unit,
+  { turn: number; tile: Tile; wayBack: boolean }
+>();
 
-  return (
-    reachable === null ||
-    dependencies.cityRegistry
-      .getByPlayer(unit.player())
-      .some((city) => reachable.has(city.tile()))
-  );
+// Whether `unit` has a path to one of its player's cities, as `standDown` looks for one: by land alone isn't enough, with
+//  a rival's city or units in the way. Looked for once a turn from each tile.
+const hasWayBack = (dependencies: Dependencies, unit: Unit): boolean => {
+  const turn = dependencies.turn.value(),
+    tile = unit.tile(),
+    known = waysBack.get(unit);
+
+  if (known && known.turn === turn && known.tile === tile) {
+    return known.wayBack;
+  }
+
+  const wayBack =
+    firstPath(
+      dependencies,
+      unit,
+      citiesInReach(dependencies, unit.player(), unit),
+      () => true
+    ) !== null;
+
+  waysBack.set(unit, { turn, tile, wayBack });
+
+  return wayBack;
 };
 
 // How many attackers `player` may have out at once.
@@ -44,55 +63,84 @@ const mostOut = (dependencies: Dependencies, player: Player): number => {
       );
 };
 
+// Whether `unit` is among the first `most` attackers out, or would be if it left now. In the registry's order, so that
+//  with more out than there may be, the same ones carry on each time they ask. Those dug in away from the player's
+//  cities don't count: they aren't going anywhere.
+const hasPlace = (
+  dependencies: Dependencies,
+  unit: Unit,
+  most: number
+): boolean => {
+  const player = unit.player(),
+    { passengers } = overseasStateFor(
+      dependencies.memoryRegistry.memoryFor(player)
+    );
+
+  let places = most;
+
+  if (places <= 0) {
+    return false;
+  }
+
+  for (const other of dependencies.unitRegistry.getByPlayer(player)) {
+    if (
+      !(
+        passengers.has(other) ||
+        (!inOwnCity(dependencies, other) &&
+          (other === unit || other.busy() === null))
+      ) ||
+      !isAttacker(other)
+    ) {
+      continue;
+    }
+
+    if (other === unit) {
+      return true;
+    }
+
+    if (--places <= 0) {
+      return false;
+    }
+  }
+
+  return true;
+};
+
 export const takesTheField = (
   dependencies: Dependencies,
   unit: Unit
 ): boolean => {
-  const player = unit.player(),
-    most = mostOut(dependencies, player);
-
-  if (most === Infinity || !isA(unit, Land)) {
-    return true;
-  }
-
-  const { passengers } = overseasStateFor(
-      dependencies.memoryRegistry.memoryFor(player)
-    ),
-    // In the registry's order, so that with more out than there may be, the same ones carry on each time they ask. Not
-    //  those dug in away from the player's cities: they aren't going anywhere.
-    out = dependencies.unitRegistry
-      .getByPlayer(player)
-      .filter(
-        (other: Unit): boolean =>
-          (passengers.has(other) ||
-            (!inOwnCity(dependencies, other) &&
-              (other === unit || other.busy() === null))) &&
-          isAttacker(other)
-      ),
-    place = out.indexOf(unit);
+  const most = mostOut(dependencies, unit.player());
 
   return (
-    (place === -1 ? out.length : place) < most ||
+    most === Infinity ||
+    !isA(unit, Land) ||
+    hasPlace(dependencies, unit, most) ||
     (!inOwnCity(dependencies, unit) && !hasWayBack(dependencies, unit))
   );
 };
 
 // Whether a unit may go exploring: any but an attacker there are enough out of already.
 export const mayExplore = (dependencies: Dependencies, unit: Unit): boolean =>
-  takesTheField(dependencies, unit) || !isAttacker(unit);
+  mostOut(dependencies, unit.player()) === Infinity ||
+  !isAttacker(unit) ||
+  takesTheField(dependencies, unit);
 
-// Whether `player`'s leader is weary enough of war to keep some of its attackers at home.
-export const holdsAttackersBack = (
+// The fewest attackers a leader may have out for it to invade overseas: one or two gathered in port are hardly ever
+//  strong enough for a city (`MUSTER`), and would only keep the rest at home while they waited.
+export const INVADERS_OUT = 3;
+
+// Whether a unit may set off to invade overseas.
+export const mayInvade = (dependencies: Dependencies, unit: Unit): boolean =>
+  mostOut(dependencies, unit.player()) >= INVADERS_OUT &&
+  takesTheField(dependencies, unit);
+
+// Whether `player`'s leader is too weary of war to have `perCity` attackers out for each of its cities. By the leader
+//  alone, not how many attackers it has now, so that the answer doesn't come and go with each one built or lost.
+export const holdsBack = (
   dependencies: Dependencies,
-  player: Player
-): boolean => {
-  const most = mostOut(dependencies, player);
-
-  return (
-    most !== Infinity &&
-    dependencies.unitRegistry.getByPlayer(player).filter(isAttacker).length >
-      most
-  );
-};
+  player: Player,
+  perCity: number
+): boolean => sum(dependencies.ruleRegistry, WarStrain, player) * perCity > 1;
 
 export default takesTheField;
