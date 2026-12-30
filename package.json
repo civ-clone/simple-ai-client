@@ -64,7 +64,7 @@
     "@civ-clone/base-diplomacy-declaration-peace": "^0.1.0",
     "@civ-clone/base-government-change": "^0.1.2",
     "@civ-clone/base-government-terms": "^0.1.0",
-    "@civ-clone/base-leader-personality": "^0.1.8",
+    "@civ-clone/base-leader-personality": "^0.1.9",
     "@civ-clone/base-leader-trait-aggression": "^0.1.2",
     "@civ-clone/base-player-action-end-turn": "^0.1.0",
     "@civ-clone/base-spaceship": "^0.1.1",

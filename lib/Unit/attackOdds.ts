@@ -168,6 +168,22 @@ export const oddsWorthTaking = (
   return odds < oddsWanted(dependencies, player, tile) ? null : odds;
 };
 
+// Whether `unit` leaves the enemy on `tile` be, as its leader wants a better chance than most (`attackOddsAgainst` above
+//  `ATTACK_ODDS`) and it hasn't one: sent there, it would only refuse the battle on arrival and stand beside it. Never
+//  for any other leader's, or where battles are a single roll, which go for the nearest as they always have.
+export const leavesAlone = (
+  dependencies: Dependencies,
+  unit: Unit,
+  tile: Tile
+): boolean =>
+  fightsInRounds(dependencies.ruleRegistry) &&
+  attackOddsAgainst(
+    dependencies,
+    unit.player(),
+    dependencies.unitRegistry.getByTile(tile)[0]?.player() ?? null
+  ) > ATTACK_ODDS &&
+  oddsWorthTaking(dependencies, unit.player(), unit, tile) === null;
+
 // Whether a planned strike by `unit`, a ship or an aircraft, on whoever holds `tile` is one its leader would take
 //  (`attackOddsAgainst`). Not at the lower odds of `oddsWanted` beside one of its cities: it's sent there from afar.
 export const strikeWorthTaking = (

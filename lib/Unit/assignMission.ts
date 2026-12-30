@@ -14,6 +14,7 @@ import {
   exploreSea,
 } from '@civ-clone/base-strategy-explore/lib/Unit/explore';
 import { isFounder, planInvasion, planPassenger, travel } from './overseas';
+import { leavesAlone } from './attackOdds';
 import { marchesOn } from '../Player/marchesOn';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
@@ -70,7 +71,8 @@ export const attackEnemyUnits: Mission = (dependencies, memory, unit) => {
   }
 
   // Only enemies on terrain this unit can cross: with none, or none it has a path to, it's free for the missions
-  //  after this one, such as a ship exploring by sea.
+  //  after this one, such as a ship exploring by sea. Nor one a cautious leader's unit would refuse to fight
+  //  (`leavesAlone`, civ-clone/web-renderer#2361).
   return pursue(
     dependencies,
     memory,
@@ -79,8 +81,9 @@ export const attackEnemyUnits: Mission = (dependencies, memory, unit) => {
     enemyUnitsToAttack
       .filter(
         (tile: Tile): boolean =>
-          (isA(unit, Land) && tile.isLand()) ||
-          (isA(unit, Naval) && tile.isWater())
+          ((isA(unit, Land) && tile.isLand()) ||
+            (isA(unit, Naval) && tile.isWater())) &&
+          !leavesAlone(dependencies, unit, tile)
       )
       .sort(nearest(unit))
   );

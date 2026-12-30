@@ -7,6 +7,7 @@ import {
   attackOdds,
   defenderFor,
   fightsInRounds,
+  leavesAlone,
   oddsWanted,
   strikeWorthTaking,
 } from '../lib/Unit/attackOdds';
@@ -43,6 +44,7 @@ import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import UnitYield from '@civ-clone/core-unit/Rules/Yield';
 import Yield from '@civ-clone/core-yield/Yield';
+import { attackEnemyUnits } from '../lib/Unit/assignMission';
 import civ1Knowledge from '../lib/Civ1/knowledge';
 import { combatOdds } from '@civ-clone/base-combat-rounds/lib/rounds';
 import combatRoundsRules from '@civ-clone/base-combat-rounds/lib/combatRoundsRules';
@@ -336,11 +338,56 @@ describe('rounds mechanisms', (): void => {
       expect(wanted()).equal(DEFEND_CITY_ODDS);
       expect(score()).above(0);
 
+      // Bold enough to go out to it at a worse chance still.
+      wants = 0.7;
+
+      expect(wanted()).closeTo(DEFEND_CITY_ODDS * 0.7, 1e-9);
+
+      // A ship or an aircraft is sent from afar, so not at the lower odds.
+      wants = 1;
+
+      expect(strikeWorthTaking(dependencies, warrior, target.tile())).false;
+
       // Cautious enough to stay behind the walls.
       wants = (odds / DEFEND_CITY_ODDS) * 1.01;
 
       expect(wanted()).above(odds);
       expect(score()).below(0);
+    });
+
+    it("should not send a cautious leader's unit after an enemy it would refuse to fight (civ-clone/web-renderer#2361)", async (): Promise<void> => {
+      const setup = await unitGame('30G', 1, 30, Monarchy),
+        { addUnit, dependencies, player } = setup,
+        memory = dependencies.memoryRegistry.memoryFor(player),
+        rival = new Player(dependencies.ruleRegistry),
+        warrior = addUnit(Warrior, 5, 0),
+        target = rivalUnit(setup, rival, Warrior, 8, 0),
+        sent = (): boolean => {
+          memory.targets.enemyUnitsToAttack = [target.tile()];
+
+          return attackEnemyUnits(dependencies, memory, warrior);
+        };
+
+      let wants = 1.2;
+
+      warrior.moves().set(1);
+      dependencies.ruleRegistry.register(
+        new OddsWanted(new Effect(() => wants))
+      );
+
+      // A single roll: it goes, as before.
+      expect(leavesAlone(dependencies, warrior, target.tile())).false;
+
+      fightInRounds(setup);
+
+      expect(leavesAlone(dependencies, warrior, target.tile())).true;
+      expect(sent()).false;
+
+      // Any other leader's goes for the nearest, whatever the odds.
+      wants = 1;
+
+      expect(leavesAlone(dependencies, warrior, target.tile())).false;
+      expect(sent()).true;
     });
   });
 
