@@ -27,7 +27,10 @@ import { alliedCityAt, hasTreaty } from '../Player/treaties';
 import goesRound from './goesRound';
 import lookupActions from '@civ-clone/base-strategy-ai/lib/actionLookup';
 import strength from '@civ-clone/core-unit/strength';
+import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/AttackConfidence';
+import { product } from '@civ-clone/base-leader-personality/lib/combine';
 import { fightsInRounds, oddsWorthTaking } from './attackOdds';
+import { mayExplore } from './takesTheField';
 import worthSabotaging from './sabotage';
 
 // What a step onto an ally's city is worth to a damaged unit: it's repaired there a little and its turn ends
@@ -139,9 +142,14 @@ export const scoreUnitMove = (
     return gate;
   }
 
+  // What the step would find: nothing to an attacker its leader wants back home (`mayExplore`).
+  const hut = goodyHutTerm(context),
+    discoveries = discoverableTilesTerm(context),
+    explores = (hut <= 0 && discoveries <= 0) || mayExplore(dependencies, unit);
+
   let score = 0;
 
-  score += goodyHutTerm(context);
+  score += explores ? hut : 0;
 
   if (
     (foundCity && knowledge.shouldBuildCity(dependencies, player, tile)) ||
@@ -213,22 +221,36 @@ export const scoreUnitMove = (
     }
 
     score += 24 + 40 * odds;
-  } else {
-    if (attack && attackStrength > defenceStrength) {
-      score += 24 * (attackStrength - defenceStrength);
+  } else if (attack) {
+    // Its strength as its leader sees it against whoever holds the tile (`AttackConfidence`,
+    //  civ-clone/web-renderer#2361): a bold leader's unit takes on a defender a cautious one's leaves alone.
+    const defender = tileUnits[0]?.player() ?? null,
+      confidentStrength =
+        attackStrength *
+        (defender === null
+          ? 1
+          : product(
+              dependencies.ruleRegistry,
+              AttackConfidence,
+              player,
+              defender
+            ));
+
+    if (confidentStrength > defenceStrength) {
+      score += 24 * (confidentStrength - defenceStrength);
     }
 
-    if (attack && attackStrength >= defenceStrength) {
+    if (confidentStrength >= defenceStrength) {
       score += 16;
     }
 
     // add some jeopardy
-    if (attack && attackStrength >= defenceStrength * (2 / 3)) {
+    if (confidentStrength >= defenceStrength * (2 / 3)) {
       score += 8;
     }
   }
 
-  score += discoverableTilesTerm(context);
+  score += explores ? discoveries : 0;
   score += headingForTargetTerm(context);
 
   return revisitTerm(context, score);

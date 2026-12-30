@@ -73,6 +73,13 @@ export declare const settlesOverseas: (
   memory: Memory,
   unit: Unit
 ) => boolean;
+export declare const shareOfTile: (x: number, y: number) => number;
+export declare const RELUCTANT_CITIES = 3;
+export declare const reachesOverseas: (
+  dependencies: Dependencies,
+  player: Player,
+  city: City | null
+) => boolean;
 export declare const waitingAt: (
   memory: Memory,
   port: City

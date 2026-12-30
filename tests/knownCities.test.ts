@@ -12,7 +12,9 @@ import City from '@civ-clone/core-city/City';
 import Client from '@civ-clone/core-client/Client';
 import { Despotism } from '@civ-clone/civ1-government/Governments';
 import Difficulty from '@civ-clone/core-difficulty/Difficulty';
-import { Warrior } from '@civ-clone/civ1-unit/Units';
+import { Horseman, Warrior } from '@civ-clone/civ1-unit/Units';
+import MarchCaution from '@civ-clone/base-leader-personality/Rules/Player/MarchCaution';
+import MilitaryStrength from '@civ-clone/core-power/Rules/MilitaryStrength';
 import Never from '@civ-clone/core-diplomacy/Expiries/Never';
 import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
 import Player from '@civ-clone/core-player/Player';
@@ -21,11 +23,16 @@ import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Tile from '@civ-clone/core-world/Tile';
 import civ1Knowledge from '../lib/Civ1/knowledge';
 import { createMemory } from '@civ-clone/base-strategy-ai/lib/Memory';
-import { attackEnemyCity } from '../lib/Unit/assignMission';
+import { attackEnemyCity, attackEnemyUnits } from '../lib/Unit/assignMission';
 import { expect } from 'chai';
 import { knownEnemyCities } from '../lib/Player/rivals';
 import { knowsUnseen } from '../lib/Player/knownCities';
 import knowsCity from '../Rules/Player/knows-city';
+import WarStrain from '@civ-clone/base-leader-personality/Rules/Player/WarStrain';
+import assignMission from '../lib/Unit/assignMission';
+import Unit from '@civ-clone/core-unit/Unit';
+import { overseasStateFor } from '../lib/Unit/overseas';
+import takesTheField from '../lib/Unit/takesTheField';
 import surveyTargets from '../lib/Turn/surveyTargets';
 import unitGame from './lib/unitGame';
 
@@ -170,6 +177,173 @@ describe("a person's unseen cities (civ-clone/web-renderer#174)", (): void => {
     const path = memory.unitPathData.get(unit)!;
 
     expect(path.end()).equal(unseen.tile());
+  });
+
+  it('are marched on by a cautious leader only once it is a match for their player (civ-clone/web-renderer#2361)', async (): Promise<void> => {
+    const { addUnit, computers, dependencies, game, player, seen, unseen } =
+        await setup(Emperor, 52),
+      memory = createMemory(),
+      unit = addUnit(Warrior, 0, 1),
+      marches = (): boolean => {
+        // Judged once a turn.
+        game.turn.increment();
+        memory.unitPathData.delete(unit);
+        memory.targets.enemyCitiesToAttack.splice(0);
+        surveyTargets(dependencies, player, memory, civ1Knowledge);
+
+        return attackEnemyCity(dependencies, memory, unit);
+      };
+
+    seen.destroy();
+    computers.destroy();
+
+    let caution = 1;
+
+    game.rules.register(
+      new MarchCaution(new Effect(() => caution)),
+      new MilitaryStrength(new Effect(() => ({ attack: 1, defence: 1 })))
+    );
+
+    // One Warrior each.
+    new Warrior(null, unseen.player(), unseen.tile(), game.rules);
+
+    expect(marches()).true;
+
+    new Warrior(null, unseen.player(), unseen.tile(), game.rules);
+
+    expect(marches()).false;
+
+    // Half as strong is enough for a leader half as cautious, and any strength for one who isn't.
+    caution = 0.5;
+
+    expect(marches()).true;
+
+    new Warrior(null, unseen.player(), unseen.tile(), game.rules);
+
+    expect(marches()).false;
+
+    caution = 0;
+
+    expect(marches()).true;
+
+    // Nor by a leader too weary of war to send anybody (`WarStrain`), its units or its enemies'.
+    let strain = 8;
+
+    game.rules.register(new WarStrain(new Effect(() => strain)));
+
+    const hunts = (): boolean => {
+      memory.unitPathData.delete(unit);
+      memory.targets.enemyUnitsToAttack = [addUnit(Warrior, 1, 2).tile()];
+
+      return attackEnemyUnits(dependencies, memory, unit);
+    };
+
+    new City(player, unit.tile(), 'Home', game.rules, game.workedTiles);
+
+    expect(marches()).false;
+    expect(hunts()).false;
+
+    strain = 0;
+
+    expect(marches()).true;
+    expect(hunts()).true;
+  });
+
+  it('are marched on by no more attackers at once than a weary leader has in the field (civ-clone/web-renderer#2361)', async (): Promise<void> => {
+    const { addUnit, dependencies, game, player } = await setup(Emperor, 52),
+      home = new City(
+        player,
+        addUnit(Warrior, 0, 1).tile(),
+        'Home',
+        game.rules,
+        game.workedTiles
+      );
+
+    if (!game.cities.includes(home)) {
+      game.cities.register(home);
+    }
+
+    const unit = addUnit(Horseman, 0, 1);
+
+    expect(takesTheField(dependencies, unit)).true;
+
+    let strain = 3;
+
+    game.rules.register(new WarStrain(new Effect(() => strain)));
+
+    // One for each three cities, so none for a player with one.
+    expect(takesTheField(dependencies, unit)).false;
+
+    strain = 1;
+
+    expect(takesTheField(dependencies, unit)).true;
+
+    const out = addUnit(Horseman, 1, 1);
+
+    expect(takesTheField(dependencies, unit)).false;
+    // The one out already carries on, but not a second beside it, whatever it left for.
+    expect(takesTheField(dependencies, out)).true;
+
+    const explorer = addUnit(Horseman, 1, 1);
+
+    expect(takesTheField(dependencies, explorer)).false;
+
+    explorer.destroy();
+
+    // For a leader with too few cities to send any, one that's out neither fights nor explores, where any other unit may
+    //  explore still.
+    strain = 3;
+
+    expect(takesTheField(dependencies, out)).false;
+
+    const memory = createMemory(),
+      scout = addUnit(Warrior, 1, 1),
+      sent = (explorer: Unit): boolean => {
+        memory.targets.landTilesToExplore = [addUnit(Warrior, 2, 2).tile()];
+        assignMission(dependencies, memory, explorer);
+
+        return memory.unitPathData.has(explorer);
+      };
+
+    expect(sent(out)).false;
+    expect(sent(scout)).true;
+
+    strain = 1;
+
+    expect(sent(out)).true;
+
+    scout.destroy();
+
+    // One bound for a city overseas is out from when it sets off for its port.
+    strain = 1;
+    out.destroy();
+
+    expect(takesTheField(dependencies, unit)).true;
+
+    const invader = addUnit(Horseman, 0, 1);
+
+    overseasStateFor(
+      dependencies.memoryRegistry.memoryFor(player)
+    ).passengers.set(invader, {
+      port: home,
+      role: 'invader',
+      since: null,
+      target: unit.tile(),
+    });
+
+    expect(takesTheField(dependencies, invader)).true;
+    expect(takesTheField(dependencies, unit)).false;
+
+    // One city over a half is two at once: one more.
+    strain = 0.5;
+
+    expect(takesTheField(dependencies, unit)).true;
+
+    strain = 0;
+    addUnit(Horseman, 2, 1);
+    addUnit(Horseman, 1, 2);
+
+    expect(takesTheField(dependencies, unit)).true;
   });
 
   it("aren't added again to the board a loaded game saved part way through the turn", async (): Promise<void> => {

@@ -43,7 +43,7 @@ export interface StandDownPolicy {
 }
 
 // How many of the cities nearest a unit it looks for a path to, nearest first, before giving up on the rest.
-const CITIES_TRIED = 3;
+export const CITIES_TRIED = 3;
 
 // How many more units `city` wants for martial law to use. Below 0 when it's using more than it wants.
 const martialLawUnitsShort = (
@@ -98,9 +98,11 @@ const defendersHeadingFor = (memory: Memory, tile: Tile): number =>
 export const citiesInReach = (
   dependencies: Dependencies,
   player: Player,
-  unit: Unit
+  unit: Unit,
+  // Given, the unit's landmass or sea is shared with the turn's other units (`reachableTiles`).
+  turn?: number
 ): City[] => {
-  const reachable = reachableTiles(unit),
+  const reachable = reachableTiles(unit, turn),
     inReach = (city: City): boolean =>
       reachable === null ||
       (isA(unit, Land)

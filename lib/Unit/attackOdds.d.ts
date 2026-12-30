@@ -18,6 +18,11 @@ export declare const attackOdds: (
   attacker: Unit,
   tile: Tile
 ) => number;
+export declare const attackOddsAgainst: (
+  dependencies: Dependencies,
+  player: Player,
+  other: Player | null
+) => number;
 export declare const oddsWanted: (
   dependencies: Dependencies,
   player: Player,

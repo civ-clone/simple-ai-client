@@ -11,6 +11,9 @@
 //  the next. Its target is its rival's (`lib/Player/rivals`) on a landmass where it has a city: an overseas rival is
 //  left to the invasions of `lib/Unit/overseas`.
 //
+// A leader too weary of war to have the attackers a campaign builds out at once (`WarStrain`,
+//  civ-clone/web-renderer#2361) doesn't campaign: they gather and go together here, and only some of them could.
+//
 // The target is the rival's city nearest the player's own, one without City Walls counting as `WALLS_DISTANCE` nearer.
 //  Attackers gather in the player's city nearest it, and go once there are `MUSTER_ATTACKERS` of them with
 //  `MUSTER_ADVANTAGE` times the attack of the city's defence (tripled behind its walls, as Civ1's are), or with the
@@ -33,6 +36,7 @@ import {
 } from '@civ-clone/civ1-science/Advances';
 import { knownEnemyCities, rivalOf } from '../Player/rivals';
 import Advance from '@civ-clone/core-science/Advance';
+import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/AttackConfidence';
 import City from '@civ-clone/core-city/City';
 import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import { CityWalls } from '@civ-clone/civ1-city-improvement/CityImprovements';
@@ -55,6 +59,8 @@ import {
   isAttacker,
 } from './buildItemInCity';
 import { militaryStrength } from '@civ-clone/core-power/lib/strength';
+import { product } from '@civ-clone/base-leader-personality/lib/combine';
+import { holdsBack } from '../Unit/takesTheField';
 
 export const CONQUEST_FROM = 0.5;
 export const CONQUEST_AT = 0.75;
@@ -77,6 +83,16 @@ const attackerAdvances: (typeof Advance)[] = [
   Metallurgy,
   Automobile,
 ];
+
+// While a campaign is on, twice the attackers.
+export const conquestProductionPolicy: ProductionPolicy = {
+  ...defaultProductionPolicy,
+  attackersPerCity: defaultProductionPolicy.attackersPerCity * 2,
+};
+
+// Whether `player`'s leader is too weary of war to campaign.
+const tooWeary = (dependencies: Dependencies, player: Player): boolean =>
+  holdsBack(dependencies, player, conquestProductionPolicy.attackersPerCity);
 
 const knows = (
   dependencies: Dependencies,
@@ -171,7 +187,11 @@ const shipCapitalsOf = (
           ownCity.tile().distanceFrom(city.tile())
         )
       ),
-    cities = knownEnemyCities(dependencies, player)
+    cities = (
+      tooWeary(dependencies, player)
+        ? []
+        : knownEnemyCities(dependencies, player)
+    )
       .filter(
         (city: City): boolean =>
           !city.destroyed() &&
@@ -201,7 +221,9 @@ const weightOf = (dependencies: Dependencies, player: Player): number => {
 
   const share = shareOf(dependencies, player),
     weight =
-      share < CONQUEST_FROM || expanding(dependencies, player)
+      share < CONQUEST_FROM ||
+      expanding(dependencies, player) ||
+      tooWeary(dependencies, player)
         ? 0
         : CONQUEST_WEIGHT *
           Math.min(1, (share - CONQUEST_FROM) / (CONQUEST_AT - CONQUEST_FROM));
@@ -223,7 +245,9 @@ const targetOf = (dependencies: Dependencies, player: Player): City | null => {
     return known.target;
   }
 
-  const rival = rivalOf(dependencies, player),
+  const rival = tooWeary(dependencies, player)
+      ? null
+      : rivalOf(dependencies, player),
     cities = dependencies.cityRegistry.getByPlayer(player),
     landmasses = cities.map(
       (city: City): Set<Tile> => continentOf(turn, city.tile())
@@ -346,7 +370,15 @@ export const civ1ConquestPolicy: ConquestPolicy = {
       ),
       go =
         attackers.length >= MUSTER_ATTACKERS &&
-        (attack >=
+        // As its leader sees its own (`AttackConfidence`, civ-clone/web-renderer#2361): a bold leader marches on
+        //  less of an advantage than a cautious one.
+        (attack *
+          product(
+            dependencies.ruleRegistry,
+            AttackConfidence,
+            player,
+            target.player()
+          ) >=
           MUSTER_ADVANTAGE *
             defence *
             (hasWalls(dependencies, target) ? WALLS_DEFENCE : 1) ||
@@ -379,9 +411,3 @@ export const givingWayToSpace = (
       ? 0
       : conquest.weight(dependencies, victoryDependencies, player),
 });
-
-// While a campaign is on, twice the attackers.
-export const conquestProductionPolicy: ProductionPolicy = {
-  ...defaultProductionPolicy,
-  attackersPerCity: defaultProductionPolicy.attackersPerCity * 2,
-};

@@ -9,6 +9,7 @@ export declare const MUSTER_ATTACKERS = 3;
 export declare const MUSTER_ADVANTAGE = 2;
 export declare const MUSTER_WAIT = 10;
 export declare const MARCH_TURNS = 10;
+export declare const conquestProductionPolicy: ProductionPolicy;
 export declare const civ1ConquestPolicy: ConquestPolicy;
 export default civ1ConquestPolicy;
 /**
@@ -21,4 +22,3 @@ export declare const givingWayToSpace: (
   conquest: VictoryGoal,
   space: VictoryGoal
 ) => VictoryGoal;
-export declare const conquestProductionPolicy: ProductionPolicy;

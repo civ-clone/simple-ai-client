@@ -8,4 +8,10 @@ export declare const islandBound: (
   player: Player,
   memory: Memory
 ) => boolean;
+export declare const SEA_LOOKING_SITES = 4;
+export declare const looksToSea: (
+  dependencies: Dependencies,
+  player: Player,
+  memory: Memory
+) => boolean;
 export default islandBound;

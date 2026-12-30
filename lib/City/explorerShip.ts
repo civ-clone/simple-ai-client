@@ -15,9 +15,11 @@ import Memory from '@civ-clone/base-strategy-ai/lib/Memory';
 import { canBerthAt, isFerrying, waitingAt } from '../Unit/overseas';
 import islandBound from '../Player/islandBound';
 import Player from '@civ-clone/core-player/Player';
+import SeaAmbition from '@civ-clone/base-leader-personality/Rules/Player/SeaAmbition';
 import { TargetBoard } from '@civ-clone/base-strategy-ai/lib/Memory';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
+import { product } from '@civ-clone/base-leader-personality/lib/combine';
 
 // Two build items by their classes' names, for the last tie-break of a sort: so the choice doesn't depend on the order
 //  the rule set registered them in (civ-clone/web-renderer#1968). Not `localeCompare`, which depends on the host.
@@ -134,7 +136,12 @@ export const explorerShipFor = (
       }) ||
     wantsUnit(dependencies, knowledge, city) ||
     netShields(city) - knowledge.unitSupport(dependencies, city) <= 0 ||
-    !finishesWithin(buildTime(dependencies, city)(ship), turns) ||
+    // A seafaring leader spends longer on one than a leader who stays ashore (`SeaAmbition`,
+    //  civ-clone/web-renderer#2361).
+    !finishesWithin(
+      buildTime(dependencies, city)(ship),
+      turns * product(dependencies.ruleRegistry, SeaAmbition, player)
+    ) ||
     !isOnSea(city) ||
     !reachesSeaToExplore(dependencies, player, targets, city)
   ) {

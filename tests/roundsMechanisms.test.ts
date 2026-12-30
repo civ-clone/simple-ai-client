@@ -7,6 +7,7 @@ import {
   attackOdds,
   defenderFor,
   fightsInRounds,
+  oddsWanted,
 } from '../lib/Unit/attackOdds';
 import { Attack as AttackAction } from '@civ-clone/library-unit/Actions';
 import {
@@ -32,6 +33,7 @@ import { unitTraits } from '@civ-clone/core-unit/Rules/UnitTraits';
 import Barracks from '@civ-clone/base-city-improvement-barracks/Barracks';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Effect from '@civ-clone/core-rule/Effect';
+import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/AttackConfidence';
 import Fuel from '@civ-clone/base-unit-fuel/lib/Fuel';
 import { Monarchy } from '@civ-clone/civ1-government/Governments';
 import Player from '@civ-clone/core-player/Player';
@@ -202,6 +204,87 @@ describe('rounds mechanisms', (): void => {
       addCity(7, 0);
 
       expect(score()).above(0);
+    });
+
+    it('should weigh a single roll by its strength as a bold or cautious leader sees it (civ-clone/web-renderer#2361)', async (): Promise<void> => {
+      const setup = await unitGame('30G', 1, 30, Monarchy),
+        { addUnit, dependencies, player } = setup,
+        memory = dependencies.memoryRegistry.memoryFor(player),
+        rival = new Player(dependencies.ruleRegistry),
+        warrior = addUnit(Warrior, 5, 0),
+        target = rivalUnit(setup, rival, Warrior, 6, 0);
+
+      let confidence = 1;
+
+      warrior.moves().set(1);
+      dependencies.ruleRegistry.register(
+        new AttackConfidence(new Effect(() => confidence))
+      );
+
+      const score = () =>
+          scoreUnitMove(
+            dependencies,
+            player,
+            memory,
+            civ1Knowledge,
+            warrior,
+            target.tile()
+          ),
+        even = score();
+
+      confidence = 2;
+
+      expect(score()).above(even);
+
+      confidence = 0.5;
+
+      expect(score()).below(even);
+    });
+
+    it('should attack at worse odds for a bold leader, and want better for a cautious one (civ-clone/web-renderer#2361)', async (): Promise<void> => {
+      const setup = await unitGame('30G', 1, 30, Monarchy),
+        { addUnit, dependencies, player } = setup,
+        memory = dependencies.memoryRegistry.memoryFor(player),
+        rival = new Player(dependencies.ruleRegistry),
+        warrior = addUnit(Warrior, 5, 0),
+        target = rivalUnit(setup, rival, Warrior, 6, 0);
+
+      let confidence = 1;
+
+      fightInRounds(setup);
+      warrior.moves().set(1);
+      dependencies.ruleRegistry.register(
+        new AttackConfidence(new Effect(() => confidence))
+      );
+
+      const odds = attackOdds(dependencies, warrior, target.tile()),
+        score = () =>
+          scoreUnitMove(
+            dependencies,
+            player,
+            memory,
+            civ1Knowledge,
+            warrior,
+            target.tile()
+          );
+
+      expect(oddsWanted(dependencies, player, target.tile())).equal(
+        ATTACK_ODDS
+      );
+      expect(score()).below(0);
+
+      // Bold enough that these odds will do.
+      confidence = ATTACK_ODDS / odds + 0.01;
+
+      expect(oddsWanted(dependencies, player, target.tile())).below(odds);
+      expect(score()).above(0);
+
+      confidence = 0.9;
+
+      expect(oddsWanted(dependencies, player, target.tile())).above(
+        ATTACK_ODDS
+      );
+      expect(score()).below(0);
     });
   });
 

@@ -4,6 +4,7 @@ exports.TravelOverseas = void 0;
 // Generic: a passenger's turn (`lib/Unit/overseas`): walking to its port, boarding a transport alongside, or waiting
 //  in port for one (civ-clone/web-renderer#211, #374), and any land unit's turn at sea. Handles the action only for a unit with an overseas plan that
 //  still holds; otherwise the next strategies give it work.
+const takesTheField_1 = require("../../lib/Unit/takesTheField");
 const traits_1 = require("@civ-clone/core-unit/traits");
 const overseas_1 = require("../../lib/Unit/overseas");
 const AIStrategy_1 = require("@civ-clone/base-strategy-ai/Strategies/lib/AIStrategy");
@@ -73,6 +74,12 @@ class TravelOverseas extends AIStrategy_1.default {
             return true;
         }
         if (!known) {
+            return false;
+        }
+        // Its leader has grown too weary of war to invade, or lost the cities it needs to: alone in port, it would keep the
+        //  leader's other attackers at home (`takesTheField`). It may still go exploring, as any attacker with a place may.
+        if (known.role === 'invader' && !(0, takesTheField_1.invades)(this.dependencies(), player)) {
+            (0, overseas_1.dropPassenger)(memory, unit);
             return false;
         }
         const passenger = (0, overseas_1.planPassenger)(this.dependencies(), player, memory, unit, known.role, (0, overseas_1.candidatesFor)(this.dependencies(), this.knowledge(), player, memory, unit, known.role));

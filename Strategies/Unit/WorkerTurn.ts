@@ -15,7 +15,9 @@ import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import Unit from '@civ-clone/core-unit/Unit';
 import idleWorker from '../../lib/Unit/idleWorker';
 import {
+  isPassenger,
   planPassenger,
+  reachesOverseas,
   settlesOverseas,
   travel,
 } from '../../lib/Unit/overseas';
@@ -148,14 +150,19 @@ export class WorkerTurn extends AIStrategy {
     ) {
       // A city site on another landmass, with nothing to do here: it goes overseas (`lib/Unit/overseas`,
       //  civ-clone/web-renderer#374), from its port.
-      const passenger = planPassenger(
-        this.dependencies(),
-        player,
-        memory,
-        unit,
-        'founder',
-        memory.targets.goodSitesForCities
-      );
+      //  Not one of a leader's who stays ashore (`reachesOverseas`), unless it's on its way.
+      const passenger =
+        isPassenger(memory, unit) ||
+        reachesOverseas(this.dependencies(), player, unit.city())
+          ? planPassenger(
+              this.dependencies(),
+              player,
+              memory,
+              unit,
+              'founder',
+              memory.targets.goodSitesForCities
+            )
+          : null;
 
       if (passenger) {
         if (!travel(this.dependencies(), player, memory, unit, passenger)) {

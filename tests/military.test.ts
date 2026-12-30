@@ -1,3 +1,9 @@
+import {
+  defendersKept as keptByLeader,
+  defendersWanted as wantedByLeader,
+} from '../lib/City/defence';
+import HomeGuard from '@civ-clone/base-leader-personality/Rules/Player/HomeGuard';
+import Effect from '@civ-clone/core-rule/Effect';
 import { Spearman, Warrior } from '@civ-clone/civ1-unit/Units';
 import { defendersKept, defendersWanted, isCapital } from '../lib/Civ1/defence';
 import { BronzeWorking } from '@civ-clone/civ1-science/Advances';
@@ -113,6 +119,39 @@ describe('garrisons (civ-clone/web-renderer#423)', (): void => {
 
       expect(defendersWanted(dependencies, other)).equal(2);
       expect(defendersKept(dependencies, other)).equal(3);
+    });
+
+    it('keeps more at home for a leader who guards it, and fewer for one who does not', async (): Promise<void> => {
+      const { addCity, dependencies, game } = await setUp({ size: 8 }),
+        small = addCity(0, 0, 3),
+        large = addCity(8, 4, 8),
+        counts = (): number[] =>
+          [small, large].flatMap((each) => [
+            wantedByLeader(dependencies, civ1Knowledge, each),
+            keptByLeader(dependencies, civ1Knowledge, each),
+          ]);
+
+      let guard = 1;
+
+      expect(counts()).eql([1, 1, 2, 3]);
+
+      game.rules.register(new HomeGuard(new Effect(() => guard)));
+
+      expect(counts()).eql([1, 1, 2, 3]);
+
+      guard = 1.5;
+
+      // One stays one: a new city isn't held back by its guard.
+      expect(counts()).eql([1, 1, 3, 4]);
+
+      guard = 0.5;
+
+      expect(counts()).eql([1, 1, 1, 2]);
+
+      // Never none.
+      guard = 0.25;
+
+      expect(counts()).eql([1, 1, 1, 1]);
     });
 
     it('wants as many defenders as enemy attackers close by, up to three', async (): Promise<void> => {

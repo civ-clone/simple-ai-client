@@ -6,6 +6,7 @@ import {
   rollRange,
 } from '@civ-clone/base-combat-rounds/lib/rounds';
 import { Attack, Defence } from '@civ-clone/core-unit/Yields';
+import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/AttackConfidence';
 import CombatResolver from '@civ-clone/core-unit/Rules/CombatResolver';
 import DefenderRank from '@civ-clone/core-unit/Rules/DefenderRank';
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
@@ -15,6 +16,7 @@ import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import { applyCombatModifiers } from '@civ-clone/base-combat-rounds/lib/CombatModifiers';
 import { combatTerms } from '@civ-clone/base-combat-rounds/lib/combatRoundsRules';
+import { product } from '@civ-clone/base-leader-personality/lib/combine';
 import strength from '@civ-clone/core-unit/strength';
 
 // The steps a strength of 1 is rolled in. base-combat-rounds leaves the scale to the ruleset's resolver and doesn't
@@ -112,21 +114,41 @@ export const attackOdds = (
   );
 };
 
-// The odds `player` attacks `tile` at (`ATTACK_ODDS`), or `DEFEND_CITY_ODDS` when the enemy there is next to one of its
-//  cities.
+// The odds `player` attacks `other`'s units at: `ATTACK_ODDS`, as its leader sees them (`AttackConfidence`). A bold
+//  leader, feeling the stronger, takes a battle a cautious one would leave (civ-clone/web-renderer#2361): at 1.25,
+//  one it wins about half the time, and at 0.9, two times in three.
+export const attackOddsAgainst = (
+  dependencies: Dependencies,
+  player: Player,
+  other: Player | null
+): number =>
+  other === null
+    ? ATTACK_ODDS
+    : ATTACK_ODDS /
+      product(dependencies.ruleRegistry, AttackConfidence, player, other);
+
+// The odds `player` attacks `tile` at (`attackOddsAgainst` whoever holds it), or `DEFEND_CITY_ODDS` when the enemy
+//  there is next to one of its cities, if those are lower.
 export const oddsWanted = (
   dependencies: Dependencies,
   player: Player,
   tile: Tile
-): number =>
-  tile
+): number => {
+  const wanted = attackOddsAgainst(
+    dependencies,
+    player,
+    dependencies.unitRegistry.getByTile(tile)[0]?.player() ?? null
+  );
+
+  return tile
     .getNeighbours()
     .some(
       (neighbour: Tile): boolean =>
         dependencies.cityRegistry.getByTile(neighbour)?.player() === player
     )
-    ? DEFEND_CITY_ODDS
-    : ATTACK_ODDS;
+    ? Math.min(DEFEND_CITY_ODDS, wanted)
+    : wanted;
+};
 
 // The odds of `unit`'s attack on `tile`, or `null` where they're worse than its player wants (`oddsWanted`).
 export const oddsWorthTaking = (

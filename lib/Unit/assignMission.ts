@@ -14,8 +14,10 @@ import {
   exploreSea,
 } from '@civ-clone/base-strategy-explore/lib/Unit/explore';
 import { isFounder, planInvasion, planPassenger, travel } from './overseas';
+import { marchesOn } from '../Player/marchesOn';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
+import { mayExplore, mayInvade, takesTheField } from './takesTheField';
 
 export const defendUndefendedCity: Mission = (dependencies, memory, unit) => {
   const { undefendedCities } = memory.targets;
@@ -60,7 +62,10 @@ export const liberateCity: Mission = (dependencies, memory, unit) => {
 export const attackEnemyUnits: Mission = (dependencies, memory, unit) => {
   const { enemyUnitsToAttack } = memory.targets;
 
-  if (!(unit.attack().value() > 0 && enemyUnitsToAttack.length > 0)) {
+  if (
+    !(unit.attack().value() > 0 && enemyUnitsToAttack.length > 0) ||
+    !takesTheField(dependencies, unit)
+  ) {
     return false;
   }
 
@@ -89,7 +94,8 @@ export const attackEnemyCity: Mission = (dependencies, memory, unit) => {
       isA(unit, Land) &&
       unit.attack().value() > 0 &&
       enemyCitiesToAttack.length > 0
-    )
+    ) ||
+    !takesTheField(dependencies, unit)
   ) {
     return false;
   }
@@ -99,14 +105,27 @@ export const attackEnemyCity: Mission = (dependencies, memory, unit) => {
     memory,
     unit,
     enemyCitiesToAttack,
-    enemyCitiesToAttack.sort(nearest(unit))
+    // Only those of a player its leader would march on.
+    enemyCitiesToAttack
+      .filter((tile: Tile): boolean => {
+        const city = dependencies.cityRegistry.getByTile(tile);
+
+        return (
+          city === null || marchesOn(dependencies, unit.player(), city.player())
+        );
+      })
+      .sort(nearest(unit))
   );
 };
 
 // With nothing left to explore on its own landmass, a land unit that can fight goes to explore another, by sea
 //  (`lib/Unit/overseas`, civ-clone/web-renderer#211): first to its port, where `TravelOverseas` takes over.
 export const goOverseas: Mission = (dependencies, memory, unit) => {
-  if (!(isA(unit, Land) && unit.attack().value() > 0) || isFounder(unit)) {
+  if (
+    !(isA(unit, Land) && unit.attack().value() > 0) ||
+    isFounder(unit) ||
+    !mayExplore(dependencies, unit)
+  ) {
     return false;
   }
 
@@ -132,6 +151,10 @@ export const goOverseas: Mission = (dependencies, memory, unit) => {
 // With no enemy city it can reach and nothing to explore on its own landmass, an attacker goes for an enemy city
 //  overseas it's strong enough to take on (`lib/Unit/overseas`, civ-clone/web-renderer#374): first to its port.
 export const invadeOverseas: Mission = (dependencies, memory, unit) => {
+  if (!mayInvade(dependencies, unit)) {
+    return false;
+  }
+
   const player = unit.player(),
     passenger = planInvasion(dependencies, player, memory, unit);
 
@@ -154,7 +177,8 @@ export const missions: Mission[] = [
   defendUndefendedCity,
   liberateCity,
   attackEnemyCity,
-  exploreLand,
+  (dependencies, memory, unit): boolean =>
+    mayExplore(dependencies, unit) && exploreLand(dependencies, memory, unit),
   invadeOverseas,
   goOverseas,
   exploreSea,

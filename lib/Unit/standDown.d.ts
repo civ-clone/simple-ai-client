@@ -9,6 +9,7 @@ import Unit from '@civ-clone/core-unit/Unit';
 export interface StandDownPolicy {
   disband(dependencies: Dependencies, unit: Unit): boolean;
 }
+export declare const CITIES_TRIED = 3;
 export declare const unitsWanted: (
   dependencies: Dependencies,
   knowledge: Knowledge,
@@ -23,7 +24,8 @@ export declare const wantsMoreUnitsThan: (
 export declare const citiesInReach: (
   dependencies: Dependencies,
   player: Player,
-  unit: Unit
+  unit: Unit,
+  turn?: number
 ) => City[];
 export declare const firstPath: (
   dependencies: Dependencies,

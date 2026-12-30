@@ -14,7 +14,7 @@ import { settlersFirst } from '@civ-clone/base-strategy-ai/Rules/SettlersFirst';
 import Terraforms from '@civ-clone/base-unit-trait-terraforms/Terraforms';
 import FoundsCities from '@civ-clone/base-unit-trait-founds-cities/FoundsCities';
 import { hasTrait, isA } from '@civ-clone/core-unit/traits';
-import { canFerryFromLandmassOf } from '../Unit/overseas';
+import { canFerryFromLandmassOf, reachesOverseas } from '../Unit/overseas';
 import ArmySize from '@civ-clone/base-leader-personality/Rules/Player/ArmySize';
 import rivalOf, { isEnemy } from '../Player/rivals';
 import BuildWeight from '@civ-clone/base-leader-personality/Rules/Player/BuildWeight';
@@ -240,6 +240,7 @@ const settlersWouldHaveWork = (
     (targets.goodSitesForCities.some(
       (tile: Tile): boolean => !reachable.has(tile)
     ) &&
+      reachesOverseas(dependencies, player, city) &&
       canFerryFromLandmassOf(dependencies, player, city.tile())) ||
     hasOpenTerrainJob(
       dependencies,

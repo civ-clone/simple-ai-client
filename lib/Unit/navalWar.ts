@@ -29,6 +29,7 @@ import Memory, { TargetBoard } from '@civ-clone/base-strategy-ai/lib/Memory';
 import { NavalSuperiorityRole } from '@civ-clone/base-unit-role/Roles';
 import Path from '@civ-clone/core-world-path/Path';
 import Player from '@civ-clone/core-player/Player';
+import SeaAmbition from '@civ-clone/base-leader-personality/Rules/Player/SeaAmbition';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import Submerged from '@civ-clone/base-unit-trait-submerged/Submerged';
 import Tile from '@civ-clone/core-world/Tile';
@@ -36,6 +37,7 @@ import Unit from '@civ-clone/core-unit/Unit';
 import { hasRole } from '@civ-clone/base-unit-role/roleOf';
 import { healsThisTurn } from './retreatToHeal';
 import { isEnemy } from '../Player/rivals';
+import { product } from '@civ-clone/base-leader-personality/lib/combine';
 import { reachableTiles } from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
 import { isFerry, isFerryType } from './carriesUnits';
 import { isFerrying } from './overseas';
@@ -721,7 +723,14 @@ export const warshipsWanted = (
       }).length;
 
   return {
-    wanted: Math.ceil(threatened * WARSHIPS_PER_THREATENED_CITY) + ferrying,
+    // A seafaring leader keeps more for its threatened ports, and one who stays ashore fewer (`SeaAmbition`,
+    //  civ-clone/web-renderer#2361); its transports get their escorts whoever leads.
+    wanted:
+      Math.ceil(
+        threatened *
+          WARSHIPS_PER_THREATENED_CITY *
+          product(dependencies.ruleRegistry, SeaAmbition, player)
+      ) + ferrying,
     have: warships.length + onOrder,
     // Only for ships to hunt, while surface warships outnumber submarines and there are enough of them to escort the
     //  transports in use, as submarines don't.

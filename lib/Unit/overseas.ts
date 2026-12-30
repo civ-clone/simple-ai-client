@@ -17,6 +17,7 @@ import { hasPowerOver, isEnemy, powerOf, rivalOf } from '../Player/rivals';
 import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/AttackConfidence';
 import { militaryStrength } from '@civ-clone/core-power/lib/strength';
 import { product, sum } from '@civ-clone/base-leader-personality/lib/combine';
+import OverseasReach from '@civ-clone/base-leader-personality/Rules/Player/OverseasReach';
 import OverseasSettlers from '@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers';
 import Action from '@civ-clone/core-unit/Action';
 import City from '@civ-clone/core-city/City';
@@ -27,6 +28,7 @@ import Path from '@civ-clone/core-world-path/Path';
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
+import { claimed, explored } from '../Player/explored';
 import { continentOf } from '../City/explorers';
 import { knowsCity } from '../Player/knownCities';
 import { liveCities } from '../City/liveCities';
@@ -411,8 +413,11 @@ export const SCARCE_SITES = 6;
 // Whether `unit`'s landmass is filling up, with fewer than `SCARCE_SITES` sites left (Dom, on
 //  civ-clone/web-renderer#374). Counting a landmass shared with another player too sent Expansionists away from room
 //  they had at home, and they founded fewer cities.
+//  Not before the player has explored it: until then it knows of few sites however many there are
+//  (civ-clone/web-renderer#2361).
 const homeIsFillingUp = (
   dependencies: Dependencies,
+  player: Player,
   memory: Memory,
   unit: Unit
 ): boolean => {
@@ -421,7 +426,8 @@ const homeIsFillingUp = (
   return (
     memory.targets.goodSitesForCities.filter((tile: Tile): boolean =>
       home.has(tile)
-    ).length < SCARCE_SITES
+    ).length < SCARCE_SITES &&
+    explored(dependencies, player, memory, home, claimed(memory))
   );
 };
 
@@ -437,7 +443,36 @@ export const settlesOverseas = (
   isFounder(unit) &&
   shareOf(unit) <
     100 * sum(dependencies.ruleRegistry, OverseasSettlers, player) &&
-  homeIsFillingUp(dependencies, memory, unit);
+  homeIsFillingUp(dependencies, player, memory, unit);
+
+// A number from 0 to 99 for the tile at `x`, `y`, to pick a share of a player's cities by: well mixed, so that cities near
+//  each other, or founded one after another, don't all fall on the same side. Nothing but the map decides it, so the
+//  same game always picks the same cities.
+export const shareOfTile = (x: number, y: number): number => {
+  let hash = Math.imul(x + 1, 0x9e3779b1) ^ Math.imul(y + 1, 0x85ebca6b);
+
+  hash = Math.imul(hash ^ (hash >>> 15), 0x2c1b3c6d);
+  hash = Math.imul(hash ^ (hash >>> 12), 0x297a2d39);
+
+  return ((hash ^ (hash >>> 15)) >>> 0) % 100;
+};
+
+// How many cities a player has before its leader's reluctance to cross the sea counts: a player on an island too small
+//  for more would otherwise never leave it (civ-clone/web-renderer#632).
+export const RELUCTANT_CITIES = 3;
+
+// Whether founders from `city` cross the sea for a site when there are none left at home: for a leader who stays ashore,
+//  those of only a share of its cities (`OverseasReach`, civ-clone/web-renderer#2361). It goes by the city, so that one
+//  whose founders wouldn't go doesn't build them for it. A founder with no city always goes.
+export const reachesOverseas = (
+  dependencies: Dependencies,
+  player: Player,
+  city: City | null
+): boolean =>
+  city === null ||
+  dependencies.cityRegistry.getByPlayer(player).length < RELUCTANT_CITIES ||
+  shareOfTile(city.tile().x(), city.tile().y()) <
+    100 * product(dependencies.ruleRegistry, OverseasReach, player);
 
 // The passengers waiting in `port`.
 export const waitingAt = (memory: Memory, port: City): [Unit, Passenger][] =>

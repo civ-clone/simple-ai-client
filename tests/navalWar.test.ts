@@ -34,6 +34,7 @@ import BasePathFinder from '@civ-clone/simple-world-path/BasePathFinder';
 import City from '@civ-clone/core-city/City';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Effect from '@civ-clone/core-rule/Effect';
+import SeaAmbition from '@civ-clone/base-leader-personality/Rules/Player/SeaAmbition';
 import { Fortified } from '@civ-clone/civ1-unit/UnitImprovements';
 import { Game } from '@civ-clone/core-game/Game';
 import { IBuildable } from '@civ-clone/core-city-build/Buildable';
@@ -525,6 +526,30 @@ describe('naval war (civ-clone/web-renderer#1128)', (): void => {
         isWarshipType(choose(setup) as object, setup.dependencies.ruleRegistry)
       ).false;
     });
+    it('wants more the further its leader looks to the sea (civ-clone/web-renderer#2361)', async (): Promise<void> => {
+      const setup = await setUp({ height: 30 }),
+        { dependencies, enemy, loaded, player, port, game } = setup,
+        wanted = (): number | undefined =>
+          warshipsWanted(dependencies, player, setup.memory.targets, port)
+            ?.wanted;
+
+      let ambition = 1;
+
+      game.rules.register(new SeaAmbition(new Effect(() => ambition)));
+      loaded(enemy, 8, 4);
+      setup.survey();
+
+      expect(wanted()).equal(1);
+
+      ambition = 4;
+
+      expect(wanted()).equal(2);
+
+      ambition = 6;
+
+      expect(wanted()).equal(3);
+    });
+
     it('wants one more for each transport in use while any port is threatened, and a submarine only once surface ships outnumber them', async (): Promise<void> => {
       const setup = await setUp({ height: 30 }),
         { dependencies, enemy, loaded, player, port, unitOf, world, game } =

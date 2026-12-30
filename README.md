@@ -36,33 +36,33 @@ package index has been imported, the default registry is empty, and the client l
 or city action and ends its turn. In `registerStrategies.ts`, `createStrategies(dependencies,
 knowledge)` builds the pack and `register(game)` registers it. In registration order:
 
-| Strategy                                  | Handles                                      | Does                                                                           | Kind    |
-| ----------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------ | ------- |
-| `Strategies/Turn/MeetWhereStanding`       | `BeforeTurn`                                 | each unit, moving or not, meets whoever the ruleset says it meets where it stands (`Meets`) | generic |
-| `Strategies/Turn/SurveyTargets`           | `BeforeTurn`                                 | refills the target board from what it can see, or a mid-turn save's board      | generic |
-| `Strategies/Turn/ReviewCities`            | `BeforeTurn`                                 | assigns city workers and notes undefended cities                               | generic |
-| `Strategies/Turn/WakeCarrierAircraft`     | `BeforeTurn`                                 | gives orders to aircraft resting on carriers                                   | generic |
-| `Strategies/Civ1/StartRevolution`         | `BeforeTurn`                                 | starts a revolution when the player would choose another government            | Civ1    |
-| `Strategies/Unit/WaitForCarrier`          | a unit's action                              | makes an aircraft wait until carriers have moved (handles it only then)        | generic |
-| `Strategies/Unit/UnloadTransport`         | a unit's action                              | unloads a transport at the coast (handles it only then)                        | generic |
-| `Strategies/Unit/FoundCapital`            | a `Worker`'s action                          | from turn 5, founds a player's first city where it stands (handles it only then) | generic |
-| `TerrainWork` (`base-strategy-terrain-work`) | a `Worker`'s action                          | goes to and does its terrain job, or takes one if it has no city site to settle (handles it only then) | generic |
-| `Strategies/Unit/WorkerTurn`              | a `Worker`'s action                          | founds a city, irrigates, mines, builds a road or heads for a city site, then moves; with none of that, joins a city | generic |
-| `Strategies/Unit/NavalWar`                | a warship's action                           | hunts enemy ships, escorts its player's loaded transports and bombards enemy coastal cities, only where the ruleset's roles name warships (handles it only then) | generic |
-| `Strategies/Unit/AirWar`                  | an aircraft's, missile's, nuclear weapon's or paratrooper's action | strikes, raids and returns to refuel; fires nuclear weapons for an aggressive leader; drops paratroopers into empty enemy cities, only where the ruleset's roles name these kinds | generic |
-| `Strategies/Unit/Garrison`                | a unit's action                              | fortifies in an under-defended city, which becomes its home (handles it only then) | generic |
-| `Strategies/Unit/MissionAndMove`          | a unit's action                              | takes a mission if the unit has no target, then moves; handles it unless the unit has nothing to do | generic |
-| `Strategies/Unit/StandDown`               | a unit's action                              | goes to a city that wants it, is disbanded if not worth its upkeep, or waits in or heads for a city; always handles it | generic |
-| `Strategies/City/BuildExplorerShip`       | a `CityBuild` choice                         | builds a ship to explore with, if the player has 2+ cities and no ship (handles it only then) | generic |
-| `Strategies/Civ1/ChooseProduction`        | a `CityBuild` choice                         | picks what the city builds, by each player's `ProductionPolicy`               | Civ1    |
-| `Strategies/Science/ChooseResearch`       | a `PlayerResearch` choice                    | picks research at random, an advance the leader wants first                    | generic |
-| `Strategies/Civ1/ChooseGovernment`        | a `PlayerGovernment` choice                  | picks the government the player would choose, after Anarchy                    | Civ1    |
-| `Strategies/Diplomacy/NegotiationAnswers` | `ChooseFromList` for `negotiation.next-step` | answers each negotiation step; any other list gets a random pick               | generic |
-| `Strategies/City/TradeGoodsAnswer`        | `ChooseFromList` for `city.trade-goods`      | takes the first goods offered for a Caravan just built                         | generic |
-| `Strategies/City/PreventDisorder`         | `AfterTurn`                                  | keeps cities out of civil disorder, by the ruleset's `DisorderPolicy`          | generic |
-| `Strategies/Turn/TradeRates`              | `AfterTurn`                                  | sets the tax, luxury and science rates, by the ruleset's `TradeRatePolicy`     | generic |
-| `Strategies/City/SpendTreasury`           | `AfterTurn`                                  | spends the treasury over a reserve finishing builds, by the ruleset's `SpendingPolicy` | generic |
-| `Explore` (`base-strategy-explore`)       | nothing                                      | explores with one unit as a standing order (`UnitOrder`): see below            | generic |
+| Strategy                                     | Handles                                                            | Does                                                                                                                                                                              | Kind    |
+| -------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `Strategies/Turn/MeetWhereStanding`          | `BeforeTurn`                                                       | each unit, moving or not, meets whoever the ruleset says it meets where it stands (`Meets`)                                                                                       | generic |
+| `Strategies/Turn/SurveyTargets`              | `BeforeTurn`                                                       | refills the target board from what it can see, or a mid-turn save's board                                                                                                         | generic |
+| `Strategies/Turn/ReviewCities`               | `BeforeTurn`                                                       | assigns city workers and notes undefended cities                                                                                                                                  | generic |
+| `Strategies/Turn/WakeCarrierAircraft`        | `BeforeTurn`                                                       | gives orders to aircraft resting on carriers                                                                                                                                      | generic |
+| `Strategies/Civ1/StartRevolution`            | `BeforeTurn`                                                       | starts a revolution when the player would choose another government                                                                                                               | Civ1    |
+| `Strategies/Unit/WaitForCarrier`             | a unit's action                                                    | makes an aircraft wait until carriers have moved (handles it only then)                                                                                                           | generic |
+| `Strategies/Unit/UnloadTransport`            | a unit's action                                                    | unloads a transport at the coast (handles it only then)                                                                                                                           | generic |
+| `Strategies/Unit/FoundCapital`               | a `Worker`'s action                                                | from turn 5, founds a player's first city where it stands (handles it only then)                                                                                                  | generic |
+| `TerrainWork` (`base-strategy-terrain-work`) | a `Worker`'s action                                                | goes to and does its terrain job, or takes one if it has no city site to settle (handles it only then)                                                                            | generic |
+| `Strategies/Unit/WorkerTurn`                 | a `Worker`'s action                                                | founds a city, irrigates, mines, builds a road or heads for a city site, then moves; with none of that, joins a city                                                              | generic |
+| `Strategies/Unit/NavalWar`                   | a warship's action                                                 | hunts enemy ships, escorts its player's loaded transports and bombards enemy coastal cities, only where the ruleset's roles name warships (handles it only then)                  | generic |
+| `Strategies/Unit/AirWar`                     | an aircraft's, missile's, nuclear weapon's or paratrooper's action | strikes, raids and returns to refuel; fires nuclear weapons for an aggressive leader; drops paratroopers into empty enemy cities, only where the ruleset's roles name these kinds | generic |
+| `Strategies/Unit/Garrison`                   | a unit's action                                                    | fortifies in an under-defended city, which becomes its home (handles it only then)                                                                                                | generic |
+| `Strategies/Unit/MissionAndMove`             | a unit's action                                                    | takes a mission if the unit has no target, then moves; handles it unless the unit has nothing to do                                                                               | generic |
+| `Strategies/Unit/StandDown`                  | a unit's action                                                    | goes to a city that wants it, is disbanded if not worth its upkeep, or waits in or heads for a city; always handles it                                                            | generic |
+| `Strategies/City/BuildExplorerShip`          | a `CityBuild` choice                                               | builds a ship to explore with, if the player has 2+ cities and no ship (handles it only then)                                                                                     | generic |
+| `Strategies/Civ1/ChooseProduction`           | a `CityBuild` choice                                               | picks what the city builds, by each player's `ProductionPolicy`                                                                                                                   | Civ1    |
+| `Strategies/Science/ChooseResearch`          | a `PlayerResearch` choice                                          | picks research at random, an advance the leader wants first                                                                                                                       | generic |
+| `Strategies/Civ1/ChooseGovernment`           | a `PlayerGovernment` choice                                        | picks the government the player would choose, after Anarchy                                                                                                                       | Civ1    |
+| `Strategies/Diplomacy/NegotiationAnswers`    | `ChooseFromList` for `negotiation.next-step`                       | answers each negotiation step; any other list gets a random pick                                                                                                                  | generic |
+| `Strategies/City/TradeGoodsAnswer`           | `ChooseFromList` for `city.trade-goods`                            | takes the first goods offered for a Caravan just built                                                                                                                            | generic |
+| `Strategies/City/PreventDisorder`            | `AfterTurn`                                                        | keeps cities out of civil disorder, by the ruleset's `DisorderPolicy`                                                                                                             | generic |
+| `Strategies/Turn/TradeRates`                 | `AfterTurn`                                                        | sets the tax, luxury and science rates, by the ruleset's `TradeRatePolicy`                                                                                                        | generic |
+| `Strategies/City/SpendTreasury`              | `AfterTurn`                                                        | spends the treasury over a reserve finishing builds, by the ruleset's `SpendingPolicy`                                                                                            | generic |
+| `Explore` (`base-strategy-explore`)          | nothing                                                            | explores with one unit as a standing order (`UnitOrder`): see below                                                                                                               | generic |
 
 A unit with nothing to do (civ-clone/web-renderer#230), no mission, no path and no step that scores above nothing, is
 passed over by `MissionAndMove` rather than left to wander, and `StandDown` (`lib/Unit/standDown.ts`) takes it: a unit
@@ -90,7 +90,8 @@ values irrigation, mines and roads by what `civ1-world`'s yield rules say they a
 irrigated Grassland or River tile adds nothing under Despotism), food at 2, shields at 1.5 and trade at 1, food or
 shields half as much again when the city has at most 1 of it to spare, and half for a tile the city doesn't work; it
 wants a terrain worker for every six cities, times how keen the leader is to found cities (so every two for a
-Perfectionist and every ten for an Expansionist). Those terrain workers don't count towards the Settlers Civ1's production
+Perfectionist and every ten for an Expansionist), and times how well the leader looks after its land (`LandCare`). Those
+terrain workers don't count towards the Settlers Civ1's production
 builds for founding cities (`isFoundingSettlers` in `lib/Civ1/buildItemInCity.ts`); any more on terrain jobs, which took
 one for want of a site, do.
 
@@ -213,7 +214,8 @@ none, so none of this happens there). After the original Civ2's computer players
   sailing once the transport has moved and ending alongside; hunts the nearest enemy ship within 3 turns it would beat,
   a loaded transport as if half as far; bombards an enemy's defended coastal city it would beat (a surface ship only).
   A coastal city on the sea builds them while an enemy ship or coastal city is within 12: one for every two such ports,
-  and one for each transport in use, a submarine only for ships to hunt.
+  times how far its leader looks to the sea (`SeaAmbition`), and one for each transport in use, a submarine only for
+  ships to hunt.
 - **Fighters** (an air superiority type that flies, `lib/Unit/airWar`) go for the nearest enemy unit alone or in the air
   that they would beat, when they can get back to refuel from where they'd strike (`strikeSquares`,
   `ai_air_pick_target`), and otherwise wait in a city. Every strike is also asked of base-unit-fuel's count
