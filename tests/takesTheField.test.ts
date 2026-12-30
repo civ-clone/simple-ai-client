@@ -147,6 +147,49 @@ describe("a weary leader's attackers (civ-clone/web-renderer#2361)", (): void =>
     expect(takesTheField(dependencies, unit)).true;
   });
 
+  it("aren't taken to have a way back by another's, to a city further off than they'd look", async (): Promise<void> => {
+    // A long way round along the top, a pocket at the bottom left, and a city at the right that only the top leads to.
+    const { addCity, addUnit, dependencies, game, world } = await unitGame(
+        '18G2O' + '7G9O2G2O'.repeat(3) + '14G6O' + '20O',
+        6,
+        20,
+        Despotism
+      ),
+      rival = new Player(game.rules);
+
+    class PathFinder extends BasePathFinder {
+      constructor(unit: Unit, start: Tile, end: Tile) {
+        super(unit, start, end, game.rules, game.cities, game.units);
+      }
+    }
+
+    game.pathFinders.unregister(BasePathFinder);
+    game.pathFinders.register(PathFinder);
+    game.rules.register(new WarStrain(new Effect(() => 9)));
+    game.playerWorlds.register(new PlayerWorld(rival, world));
+
+    const [home] = [addCity(0, 0), addCity(0, 2), addCity(1, 4)];
+
+    addCity(16, 2);
+
+    // A rival's line between the three cities on the left and the rest.
+    [0, 1, 2, 3, 4].forEach((y: number): void => {
+      const warrior = new Warrior(null, rival, world.get(3, y), game.rules);
+
+      if (!game.units.includes(warrior)) {
+        game.units.register(warrior);
+      }
+    });
+
+    // The first's way back, to the city on the right, is through where the second stands, whose own three nearest
+    //  cities are all behind the line.
+    const first = addUnit(Horseman, 13, 4, home),
+      second = addUnit(Horseman, 7, 0, home);
+
+    expect(takesTheField(dependencies, first)).false;
+    expect(takesTheField(dependencies, second)).true;
+  });
+
   it("don't invade for a leader who may have only one or two out", async (): Promise<void> => {
     const { addUnit, city, dependencies } = await setUp(
         0.5,

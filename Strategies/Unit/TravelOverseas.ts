@@ -113,7 +113,7 @@ export class TravelOverseas extends AIStrategy {
     }
 
     // Its leader has grown too weary of war to invade, or lost the cities it needs to: alone in port, it would keep the
-    //  leader's other attackers at home (`takesTheField`).
+    //  leader's other attackers at home (`takesTheField`). It may still go exploring, as any attacker with a place may.
     if (known.role === 'invader' && !invades(this.dependencies(), player)) {
       dropPassenger(memory, unit);
 
