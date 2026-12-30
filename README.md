@@ -235,7 +235,7 @@ none, so none of this happens there). After the original Civ2's computer players
 - A Wonder whose `BuildPriority` rules add up to less than nothing for a city (Civ2's Manhattan Project for a leader who
   isn't aggressive) is never built. Civ1's rules never score one below nothing.
 
-**Departures from the original:** a bomber, fighter or missile attacks only at the odds the AI wants (`attackOdds`),
+**Departures from the original:** a bomber, fighter or missile attacks only at the odds its leader wants (`strikeWorthTaking`),
 where the original raids regardless and judges a fighter's target by a formula of its own; helicopters raid as bombers
 do (the original leaves them out, having no range); a nuclear weapon flies to its target, so it takes only one in reach
 this turn, where the original moves it straight beside any target in reach of one of its player's cities, and "at

@@ -27,7 +27,7 @@ import {
   AirSuperiorityRole,
   AttackRole,
 } from '@civ-clone/base-unit-role/Roles';
-import { ATTACK_ODDS, attackOdds } from './attackOdds';
+import { strikeWorthTaking } from './attackOdds';
 import {
   TreatyLevel,
   treatyLevel,
@@ -380,7 +380,7 @@ export const fighterTarget = (
 
     if (
       !canStrike(dependencies, player, unit, tile, home) ||
-      attackOdds(dependencies, unit, tile) < ATTACK_ODDS
+      !strikeWorthTaking(dependencies, unit, tile)
     ) {
       return;
     }
@@ -441,7 +441,7 @@ export const raidTarget = (
       defenders.length === 0 ||
       movesBetween(tile, unit.tile()) > unit.moves().value() ||
       !canStrike(dependencies, player, unit, tile, home) ||
-      attackOdds(dependencies, unit, tile) < ATTACK_ODDS
+      !strikeWorthTaking(dependencies, unit, tile)
     ) {
       return;
     }

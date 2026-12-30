@@ -10,6 +10,7 @@ import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/At
 import CombatResolver from '@civ-clone/core-unit/Rules/CombatResolver';
 import DefenderRank from '@civ-clone/core-unit/Rules/DefenderRank';
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
+import OddsWanted from '@civ-clone/base-leader-personality/Rules/Player/OddsWanted';
 import Player from '@civ-clone/core-player/Player';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import Tile from '@civ-clone/core-world/Tile';
@@ -114,9 +115,9 @@ export const attackOdds = (
   );
 };
 
-// The odds `player` attacks `other`'s units at: `ATTACK_ODDS`, as its leader sees them (`AttackConfidence`). A bold
-//  leader, feeling the stronger, takes a battle a cautious one would leave (civ-clone/web-renderer#2361): at 1.25,
-//  one it wins about half the time, and at 0.9, two times in three.
+// The odds `player` attacks `other`'s units at: `ATTACK_ODDS`, as its leader sees them (`AttackConfidence`) and by how
+//  good a chance it wants (`OddsWanted`). A bold leader takes a battle a cautious one would leave
+//  (civ-clone/web-renderer#2361).
 export const attackOddsAgainst = (
   dependencies: Dependencies,
   player: Player,
@@ -124,11 +125,12 @@ export const attackOddsAgainst = (
 ): number =>
   other === null
     ? ATTACK_ODDS
-    : ATTACK_ODDS /
+    : (ATTACK_ODDS * product(dependencies.ruleRegistry, OddsWanted, player)) /
       product(dependencies.ruleRegistry, AttackConfidence, player, other);
 
 // The odds `player` attacks `tile` at (`attackOddsAgainst` whoever holds it), or `DEFEND_CITY_ODDS` when the enemy
-//  there is next to one of its cities, if those are lower.
+//  there is next to one of its cities, if those are lower. Those too are by how good a chance its leader wants
+//  (`OddsWanted`): a cautious one's units stay behind the walls where a bold one's go out to meet the enemy.
 export const oddsWanted = (
   dependencies: Dependencies,
   player: Player,
@@ -146,7 +148,11 @@ export const oddsWanted = (
       (neighbour: Tile): boolean =>
         dependencies.cityRegistry.getByTile(neighbour)?.player() === player
     )
-    ? Math.min(DEFEND_CITY_ODDS, wanted)
+    ? Math.min(
+        DEFEND_CITY_ODDS *
+          product(dependencies.ruleRegistry, OddsWanted, player),
+        wanted
+      )
     : wanted;
 };
 
@@ -161,5 +167,35 @@ export const oddsWorthTaking = (
 
   return odds < oddsWanted(dependencies, player, tile) ? null : odds;
 };
+
+// Whether `unit` leaves the enemy on `tile` be, as its leader wants a better chance than most (`attackOddsAgainst` above
+//  `ATTACK_ODDS`) and it hasn't one: sent there, it would only refuse the battle on arrival and stand beside it. Never
+//  for any other leader's, or where battles are a single roll, which go for the nearest as they always have.
+export const leavesAlone = (
+  dependencies: Dependencies,
+  unit: Unit,
+  tile: Tile
+): boolean =>
+  fightsInRounds(dependencies.ruleRegistry) &&
+  attackOddsAgainst(
+    dependencies,
+    unit.player(),
+    dependencies.unitRegistry.getByTile(tile)[0]?.player() ?? null
+  ) > ATTACK_ODDS &&
+  oddsWorthTaking(dependencies, unit.player(), unit, tile) === null;
+
+// Whether a planned strike by `unit`, a ship or an aircraft, on whoever holds `tile` is one its leader would take
+//  (`attackOddsAgainst`). Not at the lower odds of `oddsWanted` beside one of its cities: it's sent there from afar.
+export const strikeWorthTaking = (
+  dependencies: Dependencies,
+  unit: Unit,
+  tile: Tile
+): boolean =>
+  attackOdds(dependencies, unit, tile) >=
+  attackOddsAgainst(
+    dependencies,
+    unit.player(),
+    dependencies.unitRegistry.getByTile(tile)[0]?.player() ?? null
+  );
 
 export default attackOdds;
