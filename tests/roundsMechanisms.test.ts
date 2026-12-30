@@ -8,6 +8,7 @@ import {
   defenderFor,
   fightsInRounds,
   oddsWanted,
+  strikeWorthTaking,
 } from '../lib/Unit/attackOdds';
 import { Attack as AttackAction } from '@civ-clone/library-unit/Actions';
 import {
@@ -272,11 +273,14 @@ describe('rounds mechanisms', (): void => {
         ATTACK_ODDS
       );
       expect(score()).below(0);
+      // Nor would a ship or an aircraft be sent to it.
+      expect(strikeWorthTaking(dependencies, warrior, target.tile())).false;
 
       // Bold enough that these odds will do.
       confidence = ATTACK_ODDS / odds + 0.01;
 
       expect(oddsWanted(dependencies, player, target.tile())).below(odds);
+      expect(strikeWorthTaking(dependencies, warrior, target.tile())).true;
       expect(score()).above(0);
 
       confidence = 0.9;
