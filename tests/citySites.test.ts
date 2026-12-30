@@ -11,6 +11,7 @@ import Player from '@civ-clone/core-player/Player';
 import { Road } from '@civ-clone/civ1-world/TileImprovements';
 import { Roman } from '@civ-clone/civ1-civilization/Civilizations';
 import { Settlers } from '@civ-clone/civ1-unit/Units';
+import LandCare from '@civ-clone/base-leader-personality/Rules/Player/LandCare';
 import TerrainWorkersWanted from '@civ-clone/base-strategy-ai/Rules/TerrainWorkersWanted';
 import Tile from '@civ-clone/core-world/Tile';
 import {
@@ -173,6 +174,37 @@ describe('city sites a rule set judges (CitySite)', (): void => {
       civ1TerrainPolicy.workersWanted(setup.dependencies, setup.player)
     ).equal(1);
     expect(await founded(setup, 2, 2, 5)).deep.equal([]);
+  });
+
+  it('should leave how many work the land to the rule set while there’s room for a city at home, whatever the leader’s care (civ-clone/web-renderer#2361)', async (): Promise<void> => {
+    const setup = await setUp({}),
+      { goodSitesForCities } = setup.dependencies.memoryRegistry.memoryFor(
+        setup.player
+      ).targets,
+      wanted = (): number =>
+        civ1TerrainPolicy.workersWanted(setup.dependencies, setup.player);
+
+    let care = 1.5;
+
+    goodSitesForCities.splice(0);
+    setup.game.rules.register(
+      new TerrainWorkersWanted(new Effect((): number => 2)),
+      new LandCare(new Effect((): number => care))
+    );
+
+    expect(wanted()).equal(3);
+
+    goodSitesForCities.push(setup.world.get(6, 2));
+
+    expect(wanted()).equal(2);
+
+    care = 0.5;
+
+    expect(wanted()).equal(2);
+
+    goodSitesForCities.splice(0);
+
+    expect(wanted()).equal(1);
   });
 
   it('should not have a worker leave the land for a crowded site it stands on', async (): Promise<void> => {

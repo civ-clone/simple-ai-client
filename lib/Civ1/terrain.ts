@@ -95,6 +95,7 @@ import { conversionOf } from '@civ-clone/base-unit-action-transform-terrain/lib/
 import { playerGovernmentTerm } from '../Government/terms';
 import LandCare from '@civ-clone/base-leader-personality/Rules/Player/LandCare';
 import Expansion from '@civ-clone/base-leader-personality/Rules/Player/Expansion';
+import { roomAtHome } from '../Player/roomAtHome';
 import { product } from '@civ-clone/base-leader-personality/lib/combine';
 
 export const isACityTile = (
@@ -1704,15 +1705,23 @@ export const civ1TerrainPolicy: TerrainPolicy = {
   //  (civ-clone/web-renderer#2361).
   //
   // A rule set that says how many itself (`TerrainWorkersWanted`, Civ2's) is asked instead. Either way a leader who
-  //  looks after its land wants more, and a careless one fewer (`LandCare`, civ-clone/web-renderer#2361).
-  workersWanted: (dependencies, player) =>
-    Math.floor(
-      product(dependencies.ruleRegistry, LandCare, player) *
-        (terrainWorkersWanted(dependencies.ruleRegistry, player) ??
+  //  looks after its land wants more, and a careless one fewer (`LandCare`, civ-clone/web-renderer#2361). A rule set's
+  //  own number leaves a player few Settlers over while it's still founding cities, so there the leader's care waits
+  //  until its land has no site left: from the start it cost the careful a third of their cities.
+  workersWanted: (dependencies, player) => {
+    const asked = terrainWorkersWanted(dependencies.ruleRegistry, player),
+      care = product(dependencies.ruleRegistry, LandCare, player);
+
+    return Math.floor(
+      (asked !== null && care !== 1 && roomAtHome(dependencies, player)
+        ? 1
+        : care) *
+        (asked ??
           dependencies.cityRegistry.getByPlayer(player).length /
             (6 * settlingKeenness(dependencies, player))) +
         1e-9
-    ),
+    );
+  },
 };
 
 // How keen `player`'s leader is to found cities: their `Expansion`, 1 for no preference, and never less than a quarter
