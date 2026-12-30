@@ -11,6 +11,7 @@ import Player from '@civ-clone/core-player/Player';
 import { Road } from '@civ-clone/civ1-world/TileImprovements';
 import { Roman } from '@civ-clone/civ1-civilization/Civilizations';
 import { Settlers } from '@civ-clone/civ1-unit/Units';
+import LandCare from '@civ-clone/base-leader-personality/Rules/Player/LandCare';
 import TerrainWorkersWanted from '@civ-clone/base-strategy-ai/Rules/TerrainWorkersWanted';
 import Tile from '@civ-clone/core-world/Tile';
 import {
@@ -25,11 +26,15 @@ import { expect } from 'chai';
 // Twelve by five, all Grassland: a road is worth building on any of a city's tiles.
 const MAP = '12G'.repeat(5);
 
+// The same with the sea down two of its columns: a landmass seven tiles wide, and another three wide.
+const ISLANDS = '7GO3GO'.repeat(5);
+
 // A game with one city at 1,2, where the rule set judges the tiles in `sites` (`x,y`) sites and no other.
 const setUp = async (
-  sites: { [xy: string]: CitySiteWorth } | null
+  sites: { [xy: string]: CitySiteWorth } | null,
+  map: string = MAP
 ): Promise<UnitGame> => {
-  const setup = await unitGame(MAP, 5, 12, Despotism);
+  const setup = await unitGame(map, 5, 12, Despotism);
 
   setup.player.setCivilization(new Roman());
   setup.addCity(1, 2, 2);
@@ -173,6 +178,123 @@ describe('city sites a rule set judges (CitySite)', (): void => {
       civ1TerrainPolicy.workersWanted(setup.dependencies, setup.player)
     ).equal(1);
     expect(await founded(setup, 2, 2, 5)).deep.equal([]);
+  });
+
+  it('should leave how many work the land to the rule set while a careful leader has room for a city at home, and hold back no careless one (civ-clone/web-renderer#2361)', async (): Promise<void> => {
+    const setup = await setUp({ '6,2': roomy(8), '9,2': crowded(8) }),
+      { goodSitesForCities } = setup.dependencies.memoryRegistry.memoryFor(
+        setup.player
+      ).targets,
+      wanted = (): number =>
+        civ1TerrainPolicy.workersWanted(setup.dependencies, setup.player);
+
+    let care = 1.5;
+
+    goodSitesForCities.splice(0);
+    setup.game.rules.register(
+      new TerrainWorkersWanted(new Effect((): number => 2)),
+      new LandCare(new Effect((): number => care))
+    );
+
+    expect(wanted()).equal(3);
+
+    goodSitesForCities.push(setup.world.get(6, 2));
+
+    expect(wanted()).equal(2);
+
+    // Land the rule set takes for full is no room.
+    goodSitesForCities.splice(0, 1, setup.world.get(9, 2));
+
+    expect(wanted()).equal(3);
+
+    // Nor is a tile from the survey that's no site any more.
+    goodSitesForCities.splice(0, 1, setup.world.get(4, 2));
+
+    expect(wanted()).equal(3);
+
+    // Whom a careless leader doesn't have work the land can found cities, room or none.
+    care = 0.5;
+
+    expect(wanted()).equal(1);
+
+    goodSitesForCities.push(setup.world.get(6, 2));
+
+    expect(wanted()).equal(1);
+  });
+
+  it('should have a leader’s care take only the Settlers it can spare from founding cities (civ-clone/web-renderer#2361)', async (): Promise<void> => {
+    const setup = await setUp({ '6,2': roomy(8) }),
+      wanted = (): number =>
+        civ1TerrainPolicy.workersWanted(setup.dependencies, setup.player),
+      withSettlers = (count: number): number => {
+        while (
+          setup.dependencies.unitRegistry.getByPlayer(setup.player).length <
+          count
+        ) {
+          setup.addUnit(Settlers, 2, 2, setup.game.cities.entries()[0]);
+        }
+
+        return wanted();
+      };
+
+    let care = 2;
+
+    setup.dependencies.memoryRegistry
+      .memoryFor(setup.player)
+      .targets.goodSitesForCities.push(setup.world.get(6, 2));
+    setup.game.rules.register(
+      new TerrainWorkersWanted(new Effect((): number => 2)),
+      new LandCare(new Effect((): number => care))
+    );
+
+    // Twice the rule set's 2, but never the last two.
+    expect([3, 4, 5, 6, 9].map(withSettlers)).eql([2, 2, 3, 4, 4]);
+
+    care = 0.5;
+
+    expect(wanted()).equal(1);
+  });
+
+  it('should count only the Settlers and the room for a city where a careful leader has one already (civ-clone/web-renderer#2361)', async (): Promise<void> => {
+    const setup = await setUp({ '6,2': roomy(8), '9,2': roomy(8) }, ISLANDS),
+      { goodSitesForCities } = setup.dependencies.memoryRegistry.memoryFor(
+        setup.player
+      ).targets,
+      [home] = setup.game.cities.entries(),
+      settle = (x: number, count: number): void => {
+        for (let i = 0; i < count; i++) {
+          setup.addUnit(Settlers, x, 2, home);
+        }
+      },
+      wanted = (): number =>
+        civ1TerrainPolicy.workersWanted(setup.dependencies, setup.player);
+
+    setup.game.rules.register(
+      new TerrainWorkersWanted(new Effect((): number => 2)),
+      new LandCare(new Effect((): number => 2))
+    );
+
+    // Room only on a landmass it has no city on is no room at home.
+    goodSitesForCities.splice(
+      0,
+      goodSitesForCities.length,
+      setup.world.get(9, 2)
+    );
+
+    expect(wanted()).equal(4);
+
+    goodSitesForCities.push(setup.world.get(6, 2));
+
+    // Four at home, two of them kept to found cities, and those overseas or at sea spare it none.
+    settle(2, 4);
+    settle(9, 3);
+    settle(7, 1);
+
+    expect(wanted()).equal(2);
+
+    settle(2, 1);
+
+    expect(wanted()).equal(3);
   });
 
   it('should not have a worker leave the land for a crowded site it stands on', async (): Promise<void> => {

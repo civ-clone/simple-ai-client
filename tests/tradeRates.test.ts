@@ -138,6 +138,70 @@ describe('tradeRates', (): void => {
     }
   });
 
+  it('should keep every rate in range, adding up to 100%, however far and by whatever fraction a leader leans (civ-clone/web-renderer#2361)', (): void => {
+    // 4 lux leaves 6.
+    expect(
+      show(
+        tradeRates(
+          state('3/3/4', { scienceBias: 2, scienceWanted: (): number => 7 })
+        )
+      )
+    ).to.equal('6/0/4');
+    expect(
+      show(tradeRates(state('3/3/4', { scienceWanted: (): number => -1 })))
+    ).to.equal('0/6/4');
+
+    for (let hundredths = -200; hundredths <= 200; hundredths++) {
+      const { luxuries, science, tax } = tradeRates(
+        state('4/5/1', { scienceBias: hundredths / 100 })
+      );
+
+      [luxuries, science, tax].forEach((rate: number): void => {
+        expect(rate).within(0, 10);
+        expect(rate * 10).closeTo(Math.round(rate * 10), 1e-9);
+      });
+      expect(
+        [luxuries, science, tax].reduce(
+          (total: number, rate: number): number =>
+            total + Math.round(rate * 10),
+          0
+        )
+      ).to.equal(100);
+    }
+  });
+
+  it('should keep its luxuries, turn after turn, with half a tenth of science and of tax', (): void => {
+    [-0.5, 0.47, 0.5, 0.53, 1.5].forEach((scienceBias: number): void => {
+      let calm = rates('3/3/4'),
+        rising = rates('5/5/0');
+
+      // As `adjustTradeRates` reads them back from the engine, each to the nearest tenth.
+      const readBack = ({ luxuries, science, tax }: Rates): Rates => ({
+        luxuries: Math.round(luxuries),
+        science: Math.round(science),
+        tax: Math.round(tax),
+      });
+
+      for (let turn = 5; turn < 9; turn++) {
+        calm = readBack(
+          tradeRates({
+            ...state('0/0/0', { onTheEdge: true, scienceBias, turn }),
+            rates: calm,
+          })
+        );
+        rising = readBack(
+          tradeRates({
+            ...state('0/0/0', { inDisorder: true, scienceBias, turn }),
+            rates: rising,
+          })
+        );
+
+        expect(calm.luxuries).to.equal(4);
+        expect(rising.luxuries).to.equal(turn - 4);
+      }
+    });
+  });
+
   // `StartGameMenu.cs` ~L555: sci = Ideology + 3, tax = 9 − sci, so 1 lux.
   (
     [

@@ -813,10 +813,11 @@ describe('buildItemInCity', (): void => {
         return counts;
       };
 
-      // With one city, two and eight: a worker for every six cities, for every two, and for every ten.
+      // With one city, two and eight: a worker for every six cities, for every two, and for every ten. Gandhi, Friendly
+      //  though not Civilized, also looks after his land, for half as many again.
       expect(await workers(null)).eql([0, 0, 1]);
       expect(await workers(Shaka)).eql([0, 0, 1]);
-      expect(await workers(MahatmaGandhi)).eql([0, 1, 4]);
+      expect(await workers(MahatmaGandhi)).eql([0, 1, 6]);
       expect(await workers(ElizabethI)).eql([0, 0, 0]);
     });
   });
@@ -857,13 +858,13 @@ describe('buildItemInCity', (): void => {
     };
 
     it('should favour an improvement as a Civilized leader', async (): Promise<void> => {
-      // 6 beakers: a Library scores 2.7, under the defender's 3, and 3.6 to a Civilized leader, over its 2.
+      // 6 beakers: a Library scores 2.7, under the defender's 3, and 7.2 to a Civilized leader, who is scholarly too, over its 2.
       expect(await chooseWith(Shaka, 6)).equal(Warrior);
       expect(await chooseWith(AbrahamLincoln, 6)).equal(Library);
     });
 
     it('should favour a unit as a Militaristic leader', async (): Promise<void> => {
-      // 8 beakers: a Library scores 3.6, over the defender's 3, and 2.4 to a Militaristic leader, under its 4.
+      // 8 beakers: a Library scores 3.6, over the defender's 3, and 1.2 to a Militaristic leader, under its 4.
       expect(await chooseWith(Shaka, 8)).equal(Library);
       expect(await chooseWith(GenghisKhan, 8)).equal(Warrior);
     });
@@ -896,7 +897,8 @@ describe('buildItemInCity', (): void => {
       };
 
       expect(await chooseWith(Shaka, 0, army)).equal(Temple);
-      expect(await chooseWith(AbrahamLincoln, 0, army)).equal(Temple);
+      // Scholarly, so a Library comes first of what the city has no need of.
+      expect(await chooseWith(AbrahamLincoln, 0, army)).equal(Library);
       expect(await chooseWith(GenghisKhan, 0, army)).equal(Horseman);
     });
 

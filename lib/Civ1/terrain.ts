@@ -95,6 +95,7 @@ import { conversionOf } from '@civ-clone/base-unit-action-transform-terrain/lib/
 import { playerGovernmentTerm } from '../Government/terms';
 import LandCare from '@civ-clone/base-leader-personality/Rules/Player/LandCare';
 import Expansion from '@civ-clone/base-leader-personality/Rules/Player/Expansion';
+import { foundersAtHome, roomAtHome } from '../Player/roomAtHome';
 import { product } from '@civ-clone/base-leader-personality/lib/combine';
 
 export const isACityTile = (
@@ -1520,6 +1521,9 @@ const pollutionJobs = (
 //  between its cities (civ-clone/web-renderer#384), which can be outside every city's tiles.
 const tilesCache: WeakMap<Player, [number, Tile[]]> = new WeakMap();
 
+// How many of a player's Settlers at home a leader's care for the land leaves to found cities, while there's room for one.
+export const FOUNDERS_KEPT = 2;
+
 // Civ1's terrain jobs for `TerrainWork`: irrigation, mines, roads, and railroads on roads once the player has the
 //  Railroad advance, where they add food, shields or trade, weighed by what the city that works (or could work) the
 //  tile is short of, for a worker's turns of work. Irrigation comes first, the more so for a city short of food
@@ -1704,15 +1708,34 @@ export const civ1TerrainPolicy: TerrainPolicy = {
   //  (civ-clone/web-renderer#2361).
   //
   // A rule set that says how many itself (`TerrainWorkersWanted`, Civ2's) is asked instead. Either way a leader who
-  //  looks after its land wants more, and a careless one fewer (`LandCare`, civ-clone/web-renderer#2361).
-  workersWanted: (dependencies, player) =>
-    Math.floor(
-      product(dependencies.ruleRegistry, LandCare, player) *
-        (terrainWorkersWanted(dependencies.ruleRegistry, player) ??
-          dependencies.cityRegistry.getByPlayer(player).length /
-            (6 * settlingKeenness(dependencies, player))) +
-        1e-9
-    ),
+  //  looks after its land wants more, and a careless one fewer (`LandCare`, civ-clone/web-renderer#2361). But
+  //  while there's room for another city at home, a careful leader goes over a rule set's own number only with Settlers
+  //  it can spare, never the last `FOUNDERS_KEPT` there: from the start it cost the careful a third of their cities.
+  workersWanted: (dependencies, player) => {
+    const asked = terrainWorkersWanted(dependencies.ruleRegistry, player),
+      care = product(dependencies.ruleRegistry, LandCare, player),
+      wanted = Math.floor(
+        care *
+          (asked ??
+            dependencies.cityRegistry.getByPlayer(player).length /
+              (6 * settlingKeenness(dependencies, player))) +
+          1e-9
+      );
+
+    // A careless leader's Settlers are freed to found cities, so there's nothing to hold back.
+    if (
+      asked === null ||
+      wanted <= asked ||
+      !roomAtHome(dependencies, player)
+    ) {
+      return wanted;
+    }
+
+    return Math.max(
+      asked,
+      Math.min(wanted, foundersAtHome(dependencies, player) - FOUNDERS_KEPT)
+    );
+  },
 };
 
 // How keen `player`'s leader is to found cities: their `Expansion`, 1 for no preference, and never less than a quarter
