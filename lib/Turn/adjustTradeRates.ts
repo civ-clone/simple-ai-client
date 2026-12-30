@@ -115,10 +115,11 @@ export const adjustTradeRates = (
         }),
     });
 
+  // Whole percents, which must add up to exactly 100.
   playerTradeRates.setAll([
-    [Tax, rates.tax * 10],
-    [Research, rates.science * 10],
-    [Luxuries, rates.luxuries * 10],
+    [Tax, Math.round(rates.tax * 10)],
+    [Research, Math.round(rates.science * 10)],
+    [Luxuries, Math.round(rates.luxuries * 10)],
   ]);
 
   // More luxuries may calm a city with fewer Entertainers, or one that couldn't be calmed; fewer may leave one in

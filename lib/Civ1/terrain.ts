@@ -88,7 +88,6 @@ import MovementCost from '@civ-clone/core-unit/Rules/MovementCost';
 import Terraforms from '@civ-clone/base-unit-trait-terraforms/Terraforms';
 import TransformTerrain from '@civ-clone/base-unit-action-transform-terrain/TransformTerrain';
 import Unit from '@civ-clone/core-unit/Unit';
-import FoundsCities from '@civ-clone/base-unit-trait-founds-cities/FoundsCities';
 import WorkRate from '@civ-clone/core-unit/Rules/WorkRate';
 import YieldModifier from '@civ-clone/core-world/Rules/YieldModifier';
 import YieldRule from '@civ-clone/core-world/Rules/Yield';
@@ -96,7 +95,7 @@ import { conversionOf } from '@civ-clone/base-unit-action-transform-terrain/lib/
 import { playerGovernmentTerm } from '../Government/terms';
 import LandCare from '@civ-clone/base-leader-personality/Rules/Player/LandCare';
 import Expansion from '@civ-clone/base-leader-personality/Rules/Player/Expansion';
-import { roomAtHome } from '../Player/roomAtHome';
+import { foundersAtHome, roomAtHome } from '../Player/roomAtHome';
 import { product } from '@civ-clone/base-leader-personality/lib/combine';
 
 export const isACityTile = (
@@ -1522,7 +1521,7 @@ const pollutionJobs = (
 //  between its cities (civ-clone/web-renderer#384), which can be outside every city's tiles.
 const tilesCache: WeakMap<Player, [number, Tile[]]> = new WeakMap();
 
-// How many of a player's Settlers a leader's care for the land leaves to found cities, while there's room for one at home.
+// How many of a player's Settlers at home a leader's care for the land leaves to found cities, while there's room for one.
 export const FOUNDERS_KEPT = 2;
 
 // Civ1's terrain jobs for `TerrainWork`: irrigation, mines, roads, and railroads on roads once the player has the
@@ -1709,9 +1708,9 @@ export const civ1TerrainPolicy: TerrainPolicy = {
   //  (civ-clone/web-renderer#2361).
   //
   // A rule set that says how many itself (`TerrainWorkersWanted`, Civ2's) is asked instead. Either way a leader who
-  //  looks after its land wants more, and a careless one fewer (`LandCare`, civ-clone/web-renderer#2361). While there's
-  //  room for another city at home, a rule set's own number is kept unless the player has Settlers to spare, and care
-  //  never takes the last `FOUNDERS_KEPT` from founding cities: from the start it cost the careful a third of theirs.
+  //  looks after its land wants more, and a careless one fewer (`LandCare`, civ-clone/web-renderer#2361). But
+  //  while there's room for another city at home, a careful leader goes over a rule set's own number only with Settlers
+  //  it can spare, never the last `FOUNDERS_KEPT` there: from the start it cost the careful a third of their cities.
   workersWanted: (dependencies, player) => {
     const asked = terrainWorkersWanted(dependencies.ruleRegistry, player),
       care = product(dependencies.ruleRegistry, LandCare, player),
@@ -1723,23 +1722,19 @@ export const civ1TerrainPolicy: TerrainPolicy = {
           1e-9
       );
 
-    if (asked === null || care === 1) {
+    // A careless leader's Settlers are freed to found cities, so there's nothing to hold back.
+    if (
+      asked === null ||
+      wanted <= asked ||
+      !roomAtHome(dependencies, player)
+    ) {
       return wanted;
     }
 
-    const founders =
-      dependencies.unitRegistry
-        .getByPlayer(player)
-        .filter((unit: Unit): boolean => unit.hasTrait(FoundsCities)).length -
-      FOUNDERS_KEPT;
-
-    if (wanted <= founders && asked <= founders) {
-      return wanted;
-    }
-
-    return roomAtHome(dependencies, player)
-      ? Math.max(asked, Math.min(wanted, founders))
-      : wanted;
+    return Math.max(
+      asked,
+      Math.min(wanted, foundersAtHome(dependencies, player) - FOUNDERS_KEPT)
+    );
   },
 };
 

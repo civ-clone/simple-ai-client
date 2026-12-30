@@ -138,6 +138,41 @@ describe('tradeRates', (): void => {
     }
   });
 
+  it('should keep every rate in range, adding up to 100%, however far and by whatever fraction a leader leans (civ-clone/web-renderer#2361)', (): void => {
+    // 2 + 3 + 1 for its gold is all that 4 lux leaves, and 7 would be more.
+    expect(
+      show(tradeRates(state('3/3/4', { scienceBias: 2, gold: 1000 })))
+    ).to.equal('6/0/4');
+    expect(
+      show(
+        tradeRates(
+          state('3/3/4', { scienceBias: 2, scienceWanted: (): number => 7 })
+        )
+      )
+    ).to.equal('6/0/4');
+    expect(
+      show(tradeRates(state('3/3/4', { scienceWanted: (): number => -1 })))
+    ).to.equal('0/6/4');
+
+    for (let hundredths = -200; hundredths <= 200; hundredths++) {
+      const { luxuries, science, tax } = tradeRates(
+        state('4/5/1', { scienceBias: hundredths / 100 })
+      );
+
+      [luxuries, science, tax].forEach((rate: number): void => {
+        expect(rate).within(0, 10);
+        expect(rate * 10).closeTo(Math.round(rate * 10), 1e-9);
+      });
+      expect(
+        [luxuries, science, tax].reduce(
+          (total: number, rate: number): number =>
+            total + Math.round(rate * 10),
+          0
+        )
+      ).to.equal(100);
+    }
+  });
+
   // `StartGameMenu.cs` ~L555: sci = Ideology + 3, tax = 9 − sci, so 1 lux.
   (
     [

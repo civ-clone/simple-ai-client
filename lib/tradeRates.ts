@@ -35,6 +35,9 @@ export interface TradeRateState {
 
 export const MAX_LUXURIES = 4;
 
+// Tenths to the nearest whole percent.
+const toPercent = (tenths: number): number => Math.round(tenths * 10) / 10;
+
 // A computer player's rates at the start of the game: science Ideology + 3, tax 9 − science, so 1 luxury
 //  (`StartGameMenu.cs` ~L555).
 export const startingRates = (scienceBias: number): Rates => ({
@@ -75,7 +78,7 @@ export const tradeRates = ({
 }: TradeRateState): Rates => {
   const scienceAndTax = rates.science + rates.tax;
 
-  let luxuries = 10 - scienceAndTax;
+  let luxuries = toPercent(10 - scienceAndTax);
 
   if (inDisorder && scienceAndTax > 6) {
     luxuries += 1;
@@ -92,17 +95,21 @@ export const tradeRates = ({
 
   luxuries = Math.max(0, Math.min(MAX_LUXURIES, luxuries + extraLuxuries));
 
-  const science = scienceStopped
+  const wanted = scienceStopped
     ? 0
     : scienceWanted(luxuries) ??
       scienceBias +
         Math.floor((10 - luxuries) / 2) +
         (gold > turn + 100 ? 1 : 0);
 
+  // A leader with a place of its own can lean further than the original's do, and by any fraction: never past what the
+  //  luxuries leave, nor below 0, and to a whole percent, so that the three always add up to 100.
+  const science = Math.max(0, Math.min(10 - luxuries, toPercent(wanted)));
+
   return {
     luxuries,
     science,
-    tax: 10 - science - luxuries,
+    tax: toPercent(10 - science - luxuries),
   };
 };
 
