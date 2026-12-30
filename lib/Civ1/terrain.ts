@@ -1707,7 +1707,7 @@ export const civ1TerrainPolicy: TerrainPolicy = {
   // A rule set that says how many itself (`TerrainWorkersWanted`, Civ2's) is asked instead. Either way a leader who
   //  looks after its land wants more, and a careless one fewer (`LandCare`, civ-clone/web-renderer#2361). A rule set's
   //  own number leaves a player few Settlers over while it's still founding cities, so there the leader's care waits
-  //  until its land has no site left: from the start it cost the careful a third of their cities.
+  //  until its land is full: from the start it cost the careful a third of their cities.
   workersWanted: (dependencies, player) => {
     const asked = terrainWorkersWanted(dependencies.ruleRegistry, player),
       care = product(dependencies.ruleRegistry, LandCare, player);

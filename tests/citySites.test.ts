@@ -177,7 +177,7 @@ describe('city sites a rule set judges (CitySite)', (): void => {
   });
 
   it('should leave how many work the land to the rule set while there’s room for a city at home, whatever the leader’s care (civ-clone/web-renderer#2361)', async (): Promise<void> => {
-    const setup = await setUp({}),
+    const setup = await setUp({ '6,2': roomy(8), '9,2': crowded(8) }),
       { goodSitesForCities } = setup.dependencies.memoryRegistry.memoryFor(
         setup.player
       ).targets,
@@ -203,6 +203,11 @@ describe('city sites a rule set judges (CitySite)', (): void => {
     expect(wanted()).equal(2);
 
     goodSitesForCities.splice(0);
+
+    expect(wanted()).equal(1);
+
+    // Land the rule set takes for full is no room.
+    goodSitesForCities.push(setup.world.get(9, 2));
 
     expect(wanted()).equal(1);
   });
