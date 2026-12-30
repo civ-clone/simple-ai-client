@@ -1,6 +1,7 @@
 // Generic: a passenger's turn (`lib/Unit/overseas`): walking to its port, boarding a transport alongside, or waiting
 //  in port for one (civ-clone/web-renderer#211, #374), and any land unit's turn at sea. Handles the action only for a unit with an overseas plan that
 //  still holds; otherwise the next strategies give it work.
+import { invades } from '../../lib/Unit/takesTheField';
 import { isA } from '@civ-clone/core-unit/traits';
 import {
   candidatesFor,
@@ -108,6 +109,14 @@ export class TravelOverseas extends AIStrategy {
     }
 
     if (!known) {
+      return false;
+    }
+
+    // Its leader has grown too weary of war to invade, or lost the cities it needs to: alone in port, it would keep the
+    //  leader's other attackers at home (`takesTheField`).
+    if (known.role === 'invader' && !invades(this.dependencies(), player)) {
+      dropPassenger(memory, unit);
+
       return false;
     }
 

@@ -10,6 +10,10 @@ export declare const mayExplore: (
   unit: Unit
 ) => boolean;
 export declare const INVADERS_OUT = 3;
+export declare const invades: (
+  dependencies: Dependencies,
+  player: Player
+) => boolean;
 export declare const mayInvade: (
   dependencies: Dependencies,
   unit: Unit

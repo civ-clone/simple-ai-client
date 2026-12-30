@@ -5,12 +5,15 @@ import City from '@civ-clone/core-city/City';
 import { Despotism } from '@civ-clone/civ1-government/Governments';
 import Effect from '@civ-clone/core-rule/Effect';
 import Player from '@civ-clone/core-player/Player';
+import MilitaryStrength from '@civ-clone/core-power/Rules/MilitaryStrength';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import WarStrain from '@civ-clone/base-leader-personality/Rules/Player/WarStrain';
 import { expect } from 'chai';
-import { goOverseas } from '../lib/Unit/assignMission';
+import { goOverseas, invadeOverseas } from '../lib/Unit/assignMission';
+import civ1ConquestPolicy from '../lib/Civ1/conquest';
+import { overseasStateFor } from '../lib/Unit/overseas';
 import unitGame from './lib/unitGame';
 
 // Two islands, at x 0-3 and x 6 on, 5 tall.
@@ -160,5 +163,94 @@ describe("a weary leader's attackers (civ-clone/web-renderer#2361)", (): void =>
     expect(
       mayInvade(many.dependencies, many.addUnit(Horseman, 3, 2, many.city))
     ).true;
+  });
+
+  // A rival's city, held by one Warrior, at `x`, 2, and what weighs the two up.
+  const addRival = (
+    { game, world }: Awaited<ReturnType<typeof setUp>>,
+    x: number
+  ): City => {
+    const rival = new Player(game.rules);
+
+    game.rules.register(
+      new MilitaryStrength(
+        new Effect((unit: Unit) => ({
+          attack: unit.attack().value(),
+          defence: unit.defence().value(),
+        }))
+      )
+    );
+    game.players.register(rival);
+    game.playerWorlds.register(new PlayerWorld(rival, world));
+
+    const theirs = new City(
+        rival,
+        world.get(x, 2),
+        '',
+        game.rules,
+        game.workedTiles
+      ),
+      warrior = new Warrior(null, rival, world.get(x, 2), game.rules);
+
+    if (!game.cities.includes(theirs)) {
+      game.cities.register(theirs);
+    }
+
+    if (!game.units.includes(warrior)) {
+      game.units.register(warrior);
+    }
+
+    return theirs;
+  };
+
+  it('are called back from port when their leader stops invading', async (): Promise<void> => {
+    let strain = 0.25;
+
+    const setup = await setUp(0, '4G2O3G1O'.repeat(5), 10),
+      { addUnit, city, dependencies, game, player, takeTurns } = setup,
+      memory = dependencies.memoryRegistry.memoryFor(player),
+      { passengers } = overseasStateFor(memory);
+
+    game.rules.register(new WarStrain(new Effect(() => strain)));
+    addRival(setup, 7);
+    // Off the city's coast, not beside it to be boarded.
+    const ship = addUnit(Trireme, 4, 0, city),
+      unit = addUnit(Horseman, 3, 2, city);
+
+    // One city, so four may be out, then two.
+    expect(invadeOverseas(dependencies, memory, unit)).true;
+    expect(passengers.get(unit)?.role).equal('invader');
+
+    strain = 0.5;
+
+    expect(invadeOverseas(dependencies, memory, addUnit(Horseman, 3, 2, city)))
+      .false;
+
+    // Still waiting, with no ship to take it.
+    ship.destroy();
+
+    await takeTurns();
+
+    expect(passengers.has(unit)).false;
+  });
+
+  it("have no city to campaign for where their leader's too weary to", async (): Promise<void> => {
+    const targetAt = async (strain: number): Promise<City | null> => {
+      const setup = await setUp(strain, '16G'.repeat(5), 16);
+
+      addRival(setup, 12);
+
+      // Strong enough to be the stronger.
+      [0, 1, 2, 3].forEach(() => setup.addUnit(Horseman, 3, 2, setup.city));
+
+      return civ1ConquestPolicy.target(
+        setup.dependencies,
+        { spaceshipRegistry: { getBy: () => [] } } as any,
+        setup.player
+      );
+    };
+
+    expect((await targetAt(0))?.tile().x()).equal(12);
+    expect(await targetAt(8)).null;
   });
 });

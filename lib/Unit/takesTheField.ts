@@ -7,11 +7,12 @@
 //  such rule, or a leader who feels none, there's no limit.
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
 import { Land } from '@civ-clone/library-unit/Types';
+import Path from '@civ-clone/core-world-path/Path';
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import WarStrain from '@civ-clone/base-leader-personality/Rules/Player/WarStrain';
-import { citiesInReach, firstPath } from './standDown';
+import { CITIES_TRIED, citiesInReach } from './standDown';
 import { isA } from '@civ-clone/core-unit/traits';
 import { overseasStateFor } from './overseas';
 import { sum } from '@civ-clone/base-leader-personality/lib/combine';
@@ -23,33 +24,90 @@ const inOwnCity = (dependencies: Dependencies, unit: Unit): boolean =>
 const isAttacker = (unit: Unit): boolean =>
   isA(unit, Land) && unit.attack().value() > unit.defence().value();
 
-const waysBack = new WeakMap<
-  Unit,
-  { turn: number; tile: Tile; wayBack: boolean }
->();
+// The tiles found this turn to have a way back to one of a player's cities, and those found to have none, for each kind of
+//  unit: one search answers for every unit along the way, or shut in by the same rivals.
+let waysBack: {
+  turn: number;
+  byPlayer: WeakMap<Player, Map<unknown, Map<Tile, boolean>>>;
+} | null = null;
 
-// Whether `unit` has a path to one of its player's cities, as `standDown` looks for one: by land alone isn't enough, with
-//  a rival's city or units in the way. Looked for once a turn from each tile.
-const hasWayBack = (dependencies: Dependencies, unit: Unit): boolean => {
-  const turn = dependencies.turn.value(),
-    tile = unit.tile(),
-    known = waysBack.get(unit);
-
-  if (known && known.turn === turn && known.tile === tile) {
-    return known.wayBack;
+const waysBackFor = (turn: number, unit: Unit): Map<Tile, boolean> => {
+  if (waysBack === null || waysBack.turn !== turn) {
+    waysBack = { turn, byPlayer: new WeakMap() };
   }
 
-  const wayBack =
-    firstPath(
-      dependencies,
+  const { byPlayer } = waysBack,
+    byType =
+      byPlayer.get(unit.player()) ?? new Map<unknown, Map<Tile, boolean>>(),
+    tiles = byType.get(unit.constructor) ?? new Map<Tile, boolean>();
+
+  byPlayer.set(unit.player(), byType);
+  byType.set(unit.constructor, tiles);
+
+  return tiles;
+};
+
+// Whether `unit` has a path to one of the cities `standDown` would try. By land alone isn't enough, with a rival's city or
+//  units in the way.
+const hasWayBack = (dependencies: Dependencies, unit: Unit): boolean => {
+  const turn = dependencies.turn.value(),
+    tiles = waysBackFor(turn, unit),
+    known = tiles.get(unit.tile());
+
+  if (known !== undefined) {
+    return known;
+  }
+
+  let shutIn: ReadonlySet<Tile> | null = null;
+
+  for (const city of citiesInReach(
+    dependencies,
+    unit.player(),
+    unit,
+    turn
+  ).slice(0, CITIES_TRIED)) {
+    // The search before this one went everywhere the unit can go, and never came to this city.
+    if (
+      shutIn?.size &&
+      ![city.tile(), ...city.tile().getNeighbours()].some((tile) =>
+        shutIn!.has(tile)
+      )
+    ) {
+      continue;
+    }
+
+    const { path, explored } = Path.search(
       unit,
-      citiesInReach(dependencies, unit.player(), unit),
-      () => true
-    ) !== null;
+      unit.tile(),
+      city.tile(),
+      dependencies.pathFinderRegistry
+    );
 
-  waysBack.set(unit, { turn, tile, wayBack });
+    if (path) {
+      [unit.tile(), ...path.entries()].forEach((tile) => tiles.set(tile, true));
 
-  return wayBack;
+      return true;
+    }
+
+    shutIn = explored;
+  }
+
+  // Only its own tile if a city further off than those tried is within the tiles it can go to.
+  [
+    unit.tile(),
+    ...(shutIn !== null &&
+    !dependencies.cityRegistry
+      .getByPlayer(unit.player())
+      .some((city) =>
+        [city.tile(), ...city.tile().getNeighbours()].some((tile) =>
+          shutIn!.has(tile)
+        )
+      )
+      ? shutIn
+      : []),
+  ].forEach((tile) => tiles.set(tile, false));
+
+  return false;
 };
 
 // How many attackers `player` may have out at once.
@@ -130,10 +188,14 @@ export const mayExplore = (dependencies: Dependencies, unit: Unit): boolean =>
 //  strong enough for a city (`MUSTER`), and would only keep the rest at home while they waited.
 export const INVADERS_OUT = 3;
 
+// Whether `player`'s leader invades overseas at all. One already in port when its leader stops is called back
+//  (`TravelOverseas`).
+export const invades = (dependencies: Dependencies, player: Player): boolean =>
+  mostOut(dependencies, player) >= INVADERS_OUT;
+
 // Whether a unit may set off to invade overseas.
 export const mayInvade = (dependencies: Dependencies, unit: Unit): boolean =>
-  mostOut(dependencies, unit.player()) >= INVADERS_OUT &&
-  takesTheField(dependencies, unit);
+  invades(dependencies, unit.player()) && takesTheField(dependencies, unit);
 
 // Whether `player`'s leader is too weary of war to have `perCity` attackers out for each of its cities. By the leader
 //  alone, not how many attackers it has now, so that the answer doesn't come and go with each one built or lost.
