@@ -11,6 +11,9 @@
 //  the next. Its target is its rival's (`lib/Player/rivals`) on a landmass where it has a city: an overseas rival is
 //  left to the invasions of `lib/Unit/overseas`.
 //
+// A leader weary enough of war to keep some of its attackers at home (`WarStrain`, civ-clone/web-renderer#2361) doesn't
+//  campaign: attackers gather and go together here, and only a few of them would.
+//
 // The target is the rival's city nearest the player's own, one without City Walls counting as `WALLS_DISTANCE` nearer.
 //  Attackers gather in the player's city nearest it, and go once there are `MUSTER_ATTACKERS` of them with
 //  `MUSTER_ADVANTAGE` times the attack of the city's defence (tripled behind its walls, as Civ1's are), or with the
@@ -57,7 +60,7 @@ import {
 } from './buildItemInCity';
 import { militaryStrength } from '@civ-clone/core-power/lib/strength';
 import { product } from '@civ-clone/base-leader-personality/lib/combine';
-import { takesTheField } from '../Unit/takesTheField';
+import { holdsAttackersBack } from '../Unit/takesTheField';
 
 export const CONQUEST_FROM = 0.5;
 export const CONQUEST_AT = 0.75;
@@ -174,7 +177,11 @@ const shipCapitalsOf = (
           ownCity.tile().distanceFrom(city.tile())
         )
       ),
-    cities = knownEnemyCities(dependencies, player)
+    cities = (
+      holdsAttackersBack(dependencies, player)
+        ? []
+        : knownEnemyCities(dependencies, player)
+    )
       .filter(
         (city: City): boolean =>
           !city.destroyed() &&
@@ -204,7 +211,9 @@ const weightOf = (dependencies: Dependencies, player: Player): number => {
 
   const share = shareOf(dependencies, player),
     weight =
-      share < CONQUEST_FROM || expanding(dependencies, player)
+      share < CONQUEST_FROM ||
+      expanding(dependencies, player) ||
+      holdsAttackersBack(dependencies, player)
         ? 0
         : CONQUEST_WEIGHT *
           Math.min(1, (share - CONQUEST_FROM) / (CONQUEST_AT - CONQUEST_FROM));
@@ -226,7 +235,9 @@ const targetOf = (dependencies: Dependencies, player: Player): City | null => {
     return known.target;
   }
 
-  const rival = rivalOf(dependencies, player),
+  const rival = holdsAttackersBack(dependencies, player)
+      ? null
+      : rivalOf(dependencies, player),
     cities = dependencies.cityRegistry.getByPlayer(player),
     landmasses = cities.map(
       (city: City): Set<Tile> => continentOf(turn, city.tile())
@@ -310,9 +321,7 @@ export const civ1ConquestPolicy: ConquestPolicy = {
 
   marchTurns: MARCH_TURNS,
 
-  // One its leader would send out: a leader weary of war has only so many out at once (`WarStrain`).
-  isAttacker: (dependencies, unit) =>
-    isAttacker(unit) && takesTheField(dependencies, unit),
+  isAttacker: (dependencies, unit) => isAttacker(unit),
 
   // From one of the player's cities that keeps the defenders it wants without it, and isn't using it for martial law.
   mayLeave: (dependencies, knowledge, unit) => {

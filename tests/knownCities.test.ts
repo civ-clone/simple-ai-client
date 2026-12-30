@@ -31,7 +31,6 @@ import knowsCity from '../Rules/Player/knows-city';
 import WarStrain from '@civ-clone/base-leader-personality/Rules/Player/WarStrain';
 import assignMission from '../lib/Unit/assignMission';
 import Unit from '@civ-clone/core-unit/Unit';
-import civ1ConquestPolicy from '../lib/Civ1/conquest';
 import { overseasStateFor } from '../lib/Unit/overseas';
 import takesTheField from '../lib/Unit/takesTheField';
 import surveyTargets from '../lib/Turn/surveyTargets';
@@ -312,9 +311,6 @@ describe("a person's unseen cities (civ-clone/web-renderer#174)", (): void => {
 
     expect(takesTheField(dependencies, invader)).true;
     expect(takesTheField(dependencies, unit)).false;
-    // The campaign asks the same.
-    expect(civ1ConquestPolicy.isAttacker(dependencies, unit)).false;
-    expect(civ1ConquestPolicy.isAttacker(dependencies, invader)).true;
 
     // One city over a half is two at once: one more.
     strain = 0.5;
