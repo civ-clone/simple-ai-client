@@ -212,6 +212,39 @@ describe('city sites a rule set judges (CitySite)', (): void => {
     expect(wanted()).equal(1);
   });
 
+  it('should have a leader’s care take only the Settlers it can spare from founding cities (civ-clone/web-renderer#2361)', async (): Promise<void> => {
+    const setup = await setUp({ '6,2': roomy(8) }),
+      wanted = (): number =>
+        civ1TerrainPolicy.workersWanted(setup.dependencies, setup.player),
+      withSettlers = (count: number): number => {
+        while (
+          setup.dependencies.unitRegistry.getByPlayer(setup.player).length <
+          count
+        ) {
+          setup.addUnit(Settlers, 2, 2, setup.game.cities.entries()[0]);
+        }
+
+        return wanted();
+      };
+
+    let care = 2;
+
+    setup.dependencies.memoryRegistry
+      .memoryFor(setup.player)
+      .targets.goodSitesForCities.push(setup.world.get(6, 2));
+    setup.game.rules.register(
+      new TerrainWorkersWanted(new Effect((): number => 2)),
+      new LandCare(new Effect((): number => care))
+    );
+
+    // Twice the rule set's 2, but never the last two.
+    expect([3, 4, 5, 6, 9].map(withSettlers)).eql([2, 2, 3, 4, 4]);
+
+    care = 0.5;
+
+    expect(wanted()).equal(1);
+  });
+
   it('should not have a worker leave the land for a crowded site it stands on', async (): Promise<void> => {
     const setup = await setUp({ '2,2': crowded(15) });
 
