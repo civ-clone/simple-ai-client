@@ -29,6 +29,8 @@ import { knownEnemyCities } from '../lib/Player/rivals';
 import { knowsUnseen } from '../lib/Player/knownCities';
 import knowsCity from '../Rules/Player/knows-city';
 import WarStrain from '@civ-clone/base-leader-personality/Rules/Player/WarStrain';
+import assignMission from '../lib/Unit/assignMission';
+import Unit from '@civ-clone/core-unit/Unit';
 import civ1ConquestPolicy from '../lib/Civ1/conquest';
 import { overseasStateFor } from '../lib/Unit/overseas';
 import takesTheField from '../lib/Unit/takesTheField';
@@ -267,10 +269,29 @@ describe("a person's unseen cities (civ-clone/web-renderer#174)", (): void => {
 
     explorer.destroy();
 
-    // Nor does one that left to explore fight, for a leader with too few cities to send any.
+    // For a leader with too few cities to send any, one that's out neither fights nor explores, where any other unit may
+    //  explore still.
     strain = 3;
 
     expect(takesTheField(dependencies, out)).false;
+
+    const memory = createMemory(),
+      scout = addUnit(Warrior, 1, 1),
+      sent = (explorer: Unit): boolean => {
+        memory.targets.landTilesToExplore = [addUnit(Warrior, 2, 2).tile()];
+        assignMission(dependencies, memory, explorer);
+
+        return memory.unitPathData.has(explorer);
+      };
+
+    expect(sent(out)).false;
+    expect(sent(scout)).true;
+
+    strain = 1;
+
+    expect(sent(out)).true;
+
+    scout.destroy();
 
     // One bound for a city overseas is out from when it sets off for its port.
     strain = 1;

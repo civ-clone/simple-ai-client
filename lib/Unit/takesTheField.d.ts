@@ -4,4 +4,8 @@ export declare const takesTheField: (
   dependencies: Dependencies,
   unit: Unit
 ) => boolean;
+export declare const mayExplore: (
+  dependencies: Dependencies,
+  unit: Unit
+) => boolean;
 export default takesTheField;
