@@ -36,6 +36,7 @@ import { Production } from '@civ-clone/civ1-world/Yields';
 import buildItemInCity from '../lib/Civ1/buildItemInCity';
 import requiredAdvances from '@civ-clone/civ1-unit/lib/requiredAdvances';
 import AirWar from '../Strategies/Unit/AirWar';
+import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/AttackConfidence';
 import City from '@civ-clone/core-city/City';
 import Civilization from '@civ-clone/core-civilization/Civilization';
 import Criterion from '@civ-clone/core-rule/Criterion';
@@ -276,6 +277,43 @@ describe('air war (civ-clone/web-renderer#1124)', (): void => {
 
       expect(fighterTarget(dependencies, player, memory, fighter)).equal(
         lone.tile()
+      );
+    });
+
+    it("and bombers strike only what their leader's bold enough to (civ-clone/web-renderer#2361)", async (): Promise<void> => {
+      const {
+          dependencies,
+          enemy,
+          enemyCity,
+          game,
+          memory,
+          player,
+          survey,
+          unitOf,
+        } = await setUp(),
+        fighter = unitOf(player, Fighter, 5, 5),
+        bomber = unitOf(player, Bomber, 5, 5),
+        lone = unitOf(enemy, Warrior, 9, 5),
+        city = enemyCity(5, 9);
+
+      unitOf(enemy, Warrior, 5, 9);
+
+      // So timid that no odds will do.
+      let confidence = 0.5;
+
+      game.rules.register(new AttackConfidence(new Effect(() => confidence)));
+      survey();
+
+      expect(fighterTarget(dependencies, player, memory, fighter)).null;
+      expect(raidTarget(dependencies, player, memory, bomber)).null;
+
+      confidence = 1;
+
+      expect(fighterTarget(dependencies, player, memory, fighter)).equal(
+        lone.tile()
+      );
+      expect(raidTarget(dependencies, player, memory, bomber)).equal(
+        city.tile()
       );
     });
 

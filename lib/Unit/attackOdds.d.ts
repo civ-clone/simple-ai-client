@@ -34,4 +34,9 @@ export declare const oddsWorthTaking: (
   unit: Unit,
   tile: Tile
 ) => number | null;
+export declare const strikeWorthTaking: (
+  dependencies: Dependencies,
+  unit: Unit,
+  tile: Tile
+) => boolean;
 export default attackOdds;

@@ -162,4 +162,18 @@ export const oddsWorthTaking = (
   return odds < oddsWanted(dependencies, player, tile) ? null : odds;
 };
 
+// Whether a planned strike by `unit`, a ship or an aircraft, on whoever holds `tile` is one its leader would take
+//  (`attackOddsAgainst`). Not at the lower odds of `oddsWanted` beside one of its cities: it's sent there from afar.
+export const strikeWorthTaking = (
+  dependencies: Dependencies,
+  unit: Unit,
+  tile: Tile
+): boolean =>
+  attackOdds(dependencies, unit, tile) >=
+  attackOddsAgainst(
+    dependencies,
+    unit.player(),
+    dependencies.unitRegistry.getByTile(tile)[0]?.player() ?? null
+  );
+
 export default attackOdds;

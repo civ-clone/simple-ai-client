@@ -30,6 +30,7 @@ import planNavalTask, {
   transportsToEscort,
   warshipsWanted,
 } from '../lib/Unit/navalWar';
+import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/AttackConfidence';
 import BasePathFinder from '@civ-clone/simple-world-path/BasePathFinder';
 import City from '@civ-clone/core-city/City';
 import Criterion from '@civ-clone/core-rule/Criterion';
@@ -288,6 +289,48 @@ describe('naval war (civ-clone/web-renderer#1128)', (): void => {
       expect(targets[0]).equal(full.tile());
       expect(targets).include(empty.tile());
       expect(targets).not.include(battleship.tile());
+    });
+
+    it("goes only for what its leader's bold enough to take on (civ-clone/web-renderer#2361)", async (): Promise<void> => {
+      const {
+          dependencies,
+          enemy,
+          game,
+          memory,
+          player,
+          survey,
+          unitOf,
+          world,
+        } = await setUp(),
+        cruiser = unitOf(player, Cruiser, 5, 6),
+        ship = unitOf(enemy, Transport, 8, 6),
+        city = new City(
+          enemy,
+          world.get(2, 8),
+          '',
+          game.rules,
+          game.workedTiles
+        );
+
+      unitOf(enemy, Warrior, 2, 8);
+
+      // So timid that no odds will do.
+      let confidence = 0.5;
+
+      game.rules.register(new AttackConfidence(new Effect(() => confidence)));
+      survey();
+
+      expect(huntTargets(dependencies, player, memory, cruiser)).empty;
+      expect(bombardTargets(dependencies, player, memory, cruiser)).empty;
+
+      confidence = 1;
+
+      expect(huntTargets(dependencies, player, memory, cruiser)).eql([
+        ship.tile(),
+      ]);
+      expect(bombardTargets(dependencies, player, memory, cruiser)).eql([
+        city.tile(),
+      ]);
     });
 
     it("leaves a treaty partner's ships alone", async (): Promise<void> => {

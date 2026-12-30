@@ -6,7 +6,7 @@
 //
 // After the original's computer players (OpenCiv2 `ai_orders_ship_goal_war`, `ai.cpp:3823`, and the transport's escort
 //  goal in `ai_orders_transport_unload`, `:3981`), in our own terms. Each turn a warship, in order:
-//  - **strikes** an enemy ship beside it that it would beat (`attackOdds`), or else a city beside it it would bombard;
+//  - **strikes** an enemy ship beside it that it would beat (`strikeWorthTaking`), or else a city beside it it would bombard;
 //  - **escorts** one of its player's loaded transports at sea within its reach that no other warship escorts, sailing
 //    alongside it (to defend its square) or, failing that, for where it's going;
 //  - **hunts** the nearest enemy ship within its reach that it would beat, a loaded transport counting as half as far;
@@ -20,7 +20,7 @@ import {
   Naval,
   NavalTransport,
 } from '@civ-clone/library-unit/Types';
-import { ATTACK_ODDS, attackOdds } from './attackOdds';
+import { strikeWorthTaking } from './attackOdds';
 import { hasTrait, isA, traitsOf } from '@civ-clone/core-unit/traits';
 import Carries from '@civ-clone/base-unit-trait-carries/Carries';
 import City from '@civ-clone/core-city/City';
@@ -246,7 +246,7 @@ export const huntTargets = (
             (other: Unit): boolean =>
               hostile(dependencies, player, other) && isA(other, Naval)
           ) &&
-        attackOdds(dependencies, unit, tile) >= ATTACK_ODDS
+        strikeWorthTaking(dependencies, unit, tile)
     )
     .sort((a: Tile, b: Tile): number => weighed(a) - weighed(b));
 };
@@ -302,7 +302,7 @@ export const bombardTargets = (
         dependencies.unitRegistry
           .getByTile(tile)
           .some((other: Unit): boolean => !other.destroyed()) &&
-        attackOdds(dependencies, unit, tile) >= ATTACK_ODDS
+        strikeWorthTaking(dependencies, unit, tile)
       );
     })
     .sort((a: Tile, b: Tile): number => weighed(a) - weighed(b));
