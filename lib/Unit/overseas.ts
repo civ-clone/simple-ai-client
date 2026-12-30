@@ -399,9 +399,9 @@ export const mustered = (
   );
 };
 
-// A number from 0 to 99 for `item`, the same every turn, to pick a share of a player's units or cities by.
-const shareOf = (item: Unit | City): number =>
-  [...item.id()].reduce(
+// A number from 0 to 99 for `unit`, the same every turn, to pick a share of a player's units by.
+const shareOf = (unit: Unit): number =>
+  [...unit.id()].reduce(
     (hash: number, character: string): number =>
       (hash * 31 + character.charCodeAt(0)) % 100,
     7
@@ -445,8 +445,20 @@ export const settlesOverseas = (
     100 * sum(dependencies.ruleRegistry, OverseasSettlers, player) &&
   homeIsFillingUp(dependencies, player, memory, unit);
 
-// How many cities a player has before its leader's reluctance to cross the sea counts: a player on an island too small for
-//  more would otherwise never leave it (civ-clone/web-renderer#632).
+// A number from 0 to 99 for the tile at `x`, `y`, to pick a share of a player's cities by: well mixed, so that cities near
+//  each other, or founded one after another, don't all fall on the same side. Nothing but the map decides it, so the
+//  same game always picks the same cities.
+export const shareOfTile = (x: number, y: number): number => {
+  let hash = Math.imul(x + 1, 0x9e3779b1) ^ Math.imul(y + 1, 0x85ebca6b);
+
+  hash = Math.imul(hash ^ (hash >>> 15), 0x2c1b3c6d);
+  hash = Math.imul(hash ^ (hash >>> 12), 0x297a2d39);
+
+  return ((hash ^ (hash >>> 15)) >>> 0) % 100;
+};
+
+// How many cities a player has before its leader's reluctance to cross the sea counts: a player on an island too small
+//  for more would otherwise never leave it (civ-clone/web-renderer#632).
 export const RELUCTANT_CITIES = 3;
 
 // Whether founders from `city` cross the sea for a site when there are none left at home: for a leader who stays ashore,
@@ -459,7 +471,7 @@ export const reachesOverseas = (
 ): boolean =>
   city === null ||
   dependencies.cityRegistry.getByPlayer(player).length < RELUCTANT_CITIES ||
-  shareOf(city) <
+  shareOfTile(city.tile().x(), city.tile().y()) <
     100 * product(dependencies.ruleRegistry, OverseasReach, player);
 
 // The passengers waiting in `port`.

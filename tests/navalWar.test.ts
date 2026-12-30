@@ -526,7 +526,7 @@ describe('naval war (civ-clone/web-renderer#1128)', (): void => {
         isWarshipType(choose(setup) as object, setup.dependencies.ruleRegistry)
       ).false;
     });
-    it('wants more for a seafaring leader, and fewer for one who stays ashore (civ-clone/web-renderer#2361)', async (): Promise<void> => {
+    it('wants more the further its leader looks to the sea (civ-clone/web-renderer#2361)', async (): Promise<void> => {
       const setup = await setUp({ height: 30 }),
         { dependencies, enemy, loaded, player, port, game } = setup,
         wanted = (): number | undefined =>

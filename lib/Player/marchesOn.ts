@@ -1,6 +1,6 @@
-// Generic: whether a computer player marches on another's cities (civ-clone/web-renderer#2361). A cautious leader wants to
-//  be some share as strong as the other first (`MarchCaution`); with no such rule, or a leader that asks for none, it
-//  marches however strong they are.
+// Generic: whether a computer player marches on another's cities (civ-clone/web-renderer#2361). A cautious leader wants
+//  to be some share as strong as the other first (`MarchCaution`); with no such rule, or a leader that asks for none,
+//  it marches however strong they are.
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
 import MarchCaution from '@civ-clone/base-leader-personality/Rules/Player/MarchCaution';
 import Player from '@civ-clone/core-player/Player';

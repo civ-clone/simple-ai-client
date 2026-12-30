@@ -29,6 +29,8 @@ import { knownEnemyCities } from '../lib/Player/rivals';
 import { knowsUnseen } from '../lib/Player/knownCities';
 import knowsCity from '../Rules/Player/knows-city';
 import WarStrain from '@civ-clone/base-leader-personality/Rules/Player/WarStrain';
+import civ1ConquestPolicy from '../lib/Civ1/conquest';
+import { overseasStateFor } from '../lib/Unit/overseas';
 import takesTheField from '../lib/Unit/takesTheField';
 import surveyTargets from '../lib/Turn/surveyTargets';
 import unitGame from './lib/unitGame';
@@ -256,8 +258,42 @@ describe("a person's unseen cities (civ-clone/web-renderer#174)", (): void => {
     const out = addUnit(Horseman, 1, 1);
 
     expect(takesTheField(dependencies, unit)).false;
-    // The one out already carries on.
+    // The one out already carries on, but not a second beside it, whatever it left for.
     expect(takesTheField(dependencies, out)).true;
+
+    const explorer = addUnit(Horseman, 1, 1);
+
+    expect(takesTheField(dependencies, explorer)).false;
+
+    explorer.destroy();
+
+    // Nor does one that left to explore fight, for a leader with too few cities to send any.
+    strain = 3;
+
+    expect(takesTheField(dependencies, out)).false;
+
+    // One bound for a city overseas is out from when it sets off for its port.
+    strain = 1;
+    out.destroy();
+
+    expect(takesTheField(dependencies, unit)).true;
+
+    const invader = addUnit(Horseman, 0, 1);
+
+    overseasStateFor(
+      dependencies.memoryRegistry.memoryFor(player)
+    ).passengers.set(invader, {
+      port: home,
+      role: 'invader',
+      since: null,
+      target: unit.tile(),
+    });
+
+    expect(takesTheField(dependencies, invader)).true;
+    expect(takesTheField(dependencies, unit)).false;
+    // The campaign asks the same.
+    expect(civ1ConquestPolicy.isAttacker(dependencies, unit)).false;
+    expect(civ1ConquestPolicy.isAttacker(dependencies, invader)).true;
 
     // One city over a half is two at once: one more.
     strain = 0.5;

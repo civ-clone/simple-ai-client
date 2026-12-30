@@ -47,6 +47,7 @@ import {
   planPassenger,
   reachesOverseas,
   settlesOverseas,
+  shareOfTile,
   travel,
 } from '../lib/Unit/overseas';
 import civ1Knowledge from '../lib/Civ1/knowledge';
@@ -966,9 +967,7 @@ describe('overseas (civ-clone/web-renderer#211, #374)', (): void => {
           reachesOverseas(dependencies, player, city)
         ).length;
 
-    // Ids of their own, as the share is picked by id.
-    cities.forEach((city: City, index: number): void => {
-      Object.assign(city, { id: (): string => `City-${index}` });
+    cities.forEach((city: City): void => {
       if (!game.cities.includes(city)) {
         game.cities.register(city);
       }
@@ -993,5 +992,31 @@ describe('overseas (civ-clone/web-renderer#211, #374)', (): void => {
     game.cities.unregister(cities[2]);
 
     expect(sending()).equal(3);
+  });
+
+  it('spreads the cities that send founders overseas evenly over the map (civ-clone/web-renderer#2361)', (): void => {
+    const columns = [...Array(80).keys()],
+      rows = [...Array(50).keys()],
+      sent = (x: number, y: number): boolean => shareOfTile(x, y) < 25,
+      share = (tiles: boolean[]): number =>
+        tiles.filter(Boolean).length / tiles.length;
+
+    expect(share(columns.flatMap((x) => rows.map((y) => sent(x, y))))).closeTo(
+      0.25,
+      0.03
+    );
+
+    // Nor all or none of any corner of it.
+    [0, 20, 40, 60].forEach((left) =>
+      [0, 25].forEach((top) =>
+        expect(
+          share(
+            columns
+              .slice(left, left + 20)
+              .flatMap((x) => rows.slice(top, top + 25).map((y) => sent(x, y)))
+          )
+        ).closeTo(0.25, 0.08)
+      )
+    );
   });
 });

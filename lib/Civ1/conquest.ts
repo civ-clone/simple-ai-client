@@ -57,6 +57,7 @@ import {
 } from './buildItemInCity';
 import { militaryStrength } from '@civ-clone/core-power/lib/strength';
 import { product } from '@civ-clone/base-leader-personality/lib/combine';
+import { takesTheField } from '../Unit/takesTheField';
 
 export const CONQUEST_FROM = 0.5;
 export const CONQUEST_AT = 0.75;
@@ -309,7 +310,9 @@ export const civ1ConquestPolicy: ConquestPolicy = {
 
   marchTurns: MARCH_TURNS,
 
-  isAttacker: (dependencies, unit) => isAttacker(unit),
+  // One its leader would send out: a leader weary of war has only so many out at once (`WarStrain`).
+  isAttacker: (dependencies, unit) =>
+    isAttacker(unit) && takesTheField(dependencies, unit),
 
   // From one of the player's cities that keeps the defenders it wants without it, and isn't using it for martial law.
   mayLeave: (dependencies, knowledge, unit) => {
