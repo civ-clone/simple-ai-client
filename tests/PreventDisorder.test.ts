@@ -278,6 +278,22 @@ describe('PreventDisorder', (): void => {
     expect(food(setup)).least(0);
   });
 
+  it('should count turns of disorder afresh for a city it has not had all the while', async (): Promise<void> => {
+    const setup = await setUp({ irrigated: false });
+
+    await setup.afterTurn();
+
+    // Lost, and taken back later.
+    for (let turn = 0; turn < HUNGRY_AFTER; turn++) {
+      setup.game.turn.increment();
+    }
+
+    await setup.afterTurn();
+
+    expect(disorder(setup)).true;
+    expect(uncalmed(setup)).to.deep.equal(['food']);
+  });
+
   it('should put Entertainers back to work once the city is calm without them', async (): Promise<void> => {
     const setup = await setUp();
 

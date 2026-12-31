@@ -199,10 +199,11 @@ export const rulesPlaySpaceRace = (
   ruleRegistry: RuleRegistry = ruleRegistryInstance
 ): boolean => ruleRegistry.get(ComputerSpaceshipPart).length > 0;
 
-// What the rule set's `requirements` say the ship needs: `null` unless every part this policy builds requires an
-//  advance and every part requires something built by anyone (`range: 'world'`).
+// What the rule set's `requirements` say the ship needs: `null` unless each of `parts` requires an advance and every
+//  part requires something built, by anyone (`range: 'world'`) or by its player (`'player'`, Civilization III's).
 const requiredForSpace = (
-  requirementRegistry: RequirementRegistry
+  requirementRegistry: RequirementRegistry,
+  parts: (typeof Part)[] = builds
 ): SpaceRaceData | null => {
   const entries = requirementRegistry
       .entries()
@@ -213,7 +214,8 @@ const requiredForSpace = (
     enablers = entries
       .filter(
         (entry: Requirement): boolean =>
-          entry.subject === Part && entry.range === 'world'
+          entry.subject === Part &&
+          (entry.range === 'world' || entry.range === 'player')
       )
       .flatMap((entry: Requirement) => entry.targets)
       .filter(
@@ -226,7 +228,7 @@ const requiredForSpace = (
       ) as (typeof Advance)[],
     advances = entries
       .filter((entry: Requirement): boolean =>
-        builds.includes(entry.subject as typeof Part)
+        parts.includes(entry.subject as typeof Part)
       )
       .flatMap(advancesOf)
       .filter(
@@ -235,7 +237,8 @@ const requiredForSpace = (
       ),
     complete =
       enablers.length > 0 &&
-      builds.every((PartType: typeof Part): boolean =>
+      parts.length > 0 &&
+      parts.every((PartType: typeof Part): boolean =>
         entries.some(
           (entry: Requirement): boolean =>
             entry.subject === PartType && advancesOf(entry).length > 0
@@ -245,11 +248,24 @@ const requiredForSpace = (
   return complete ? { enablers, advances } : null;
 };
 
+// The parts the rule set's `requirements` are about, whatever a ship is made of there.
+const partsIn = (requirementRegistry: RequirementRegistry): (typeof Part)[] => [
+  ...new Set(
+    requirementRegistry
+      .entries()
+      .filter(
+        ({ relation, subject }: Requirement): boolean =>
+          relation === 'requires' && subject !== Part && isA(subject, Part)
+      )
+      .map(({ subject }: Requirement) => subject as typeof Part)
+  ),
+];
+
 /**
  * What the rule set says the ship needs, from its `requirements`, when this policy plays the space race: `null` unless
  * the game's layout is Civ1's (`buildsOnDefaultLayout`) or the rule set has its computer players' own rules
- * (`rulesPlaySpaceRace`), every part this policy builds requires an advance and every part requires something built by
- * anyone (`range: 'world'`). Read afresh each time: the entries are a few hundred, and a replaced entry changes no
+ * (`rulesPlaySpaceRace`), every part (of those this policy builds, or of the rule set's own) requires an advance and
+ * every part requires something built (`requiredForSpace`). Read afresh each time: the entries are a few hundred, and a replaced entry changes no
  * count.
  */
 export const spaceRaceData = (
@@ -257,8 +273,10 @@ export const spaceRaceData = (
   layoutRegistry: LayoutRegistry = layoutRegistryInstance,
   ruleRegistry: RuleRegistry = ruleRegistryInstance
 ): SpaceRaceData | null =>
-  buildsOnDefaultLayout(layoutRegistry) || rulesPlaySpaceRace(ruleRegistry)
+  buildsOnDefaultLayout(layoutRegistry)
     ? requiredForSpace(requirementRegistry)
+    : rulesPlaySpaceRace(ruleRegistry)
+    ? requiredForSpace(requirementRegistry, partsIn(requirementRegistry))
     : null;
 
 // Whether Civ1's own space race is played in the game whose `requirements` and layouts these are: only on Civ1's layout.

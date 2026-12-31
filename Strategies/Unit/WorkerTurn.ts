@@ -65,6 +65,23 @@ export class WorkerTurn extends AIStrategy {
       ),
       { buildIrrigation, buildMine, buildRoad, foundCity } = actions;
 
+    // One that founds no cities has nothing to do with sites for them: it works the land whether or not `TerrainWork`
+    //  left it to go to one, and otherwise joins a city or waits in one.
+    if (!unit.hasTrait(FoundsCities)) {
+      if (!(await this._takeTerrainJob?.(player, memory, unit, actions))) {
+        await idleWorker(
+          this.dependencies(),
+          player,
+          memory,
+          this.knowledge(),
+          unit,
+          actions
+        );
+      }
+
+      return true;
+    }
+
     // One of the founders its leader sends overseas before home is full, with no site of its own yet:
     //  it goes for one overseas, if there is one it could be ferried to (`lib/Unit/overseas`, civ-clone/web-renderer#374).
     if (

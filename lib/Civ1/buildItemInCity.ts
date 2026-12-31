@@ -245,13 +245,15 @@ const settlersWouldHaveWork = (
     ) &&
       reachesOverseas(dependencies, player, city) &&
       canFerryFromLandmassOf(dependencies, player, city.tile())) ||
-    hasOpenTerrainJob(
-      dependencies,
-      player,
-      dependencies.memoryRegistry.memoryFor(player),
-      civ1TerrainPolicy,
-      reachable
-    )
+    // Not where the ruleset has other units work the land.
+    (hasTrait(Settlers, Terraforms, dependencies.ruleRegistry) &&
+      hasOpenTerrainJob(
+        dependencies,
+        player,
+        dependencies.memoryRegistry.memoryFor(player),
+        civ1TerrainPolicy,
+        reachable
+      ))
   );
 };
 
@@ -700,29 +702,30 @@ export const buildItemInCity = (
         a.cost().value() - b.cost().value() || byName(a, b)
     );
 
-  if (
-    worker &&
-    cityGrowth.size() > 1 &&
-    hasOpenTerrainJob(
-      dependencies,
-      player,
-      dependencies.memoryRegistry.memoryFor(player),
-      civ1TerrainPolicy,
-      continentOf(dependencies.turn.value(), city.tile())
-    )
-  ) {
-    addNeed(
-      worker,
-      policy.needs.worker,
-      unitsAndOrders(
+  if (worker && cityGrowth.size() > 1) {
+    const workers = unitsAndOrders(
         dependencies,
         player,
         (unit: Unit): boolean => isWorkerType(dependencies, unit.constructor),
         (item: object): boolean => isWorkerType(dependencies, item)
       ),
-      Math.max(1, civ1TerrainPolicy.workersWanted(dependencies, player)),
-      false
-    );
+      wanted = Math.max(
+        1,
+        civ1TerrainPolicy.workersWanted(dependencies, player)
+      );
+
+    if (
+      workers < wanted &&
+      hasOpenTerrainJob(
+        dependencies,
+        player,
+        dependencies.memoryRegistry.memoryFor(player),
+        civ1TerrainPolicy,
+        continentOf(dependencies.turn.value(), city.tile())
+      )
+    ) {
+      addNeed(worker, policy.needs.worker, workers, wanted, false);
+    }
   }
 
   // Always Build Cities

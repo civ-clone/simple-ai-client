@@ -9,11 +9,32 @@ import Unit from '@civ-clone/core-unit/Unit';
 export declare const RETREAT_BELOW: number;
 export declare const FACILITY_PREFERENCE = 3;
 export declare const RETREAT_RANGE = 8;
-export declare const healingFacilityFor: (unit: Unit) => typeof CityImprovement | null;
-export declare const restsHere: (dependencies: Dependencies, unit: Unit) => boolean;
+export declare const healingFacilityFor: (
+  unit: Unit
+) => typeof CityImprovement | null;
+export declare const restsHere: (
+  dependencies: Dependencies,
+  unit: Unit
+) => boolean;
 export declare const needsHealing: (unit: Unit) => boolean;
-export declare const healsThisTurn: (dependencies: Dependencies, unit: Unit) => boolean;
-export declare const healOrderFor: (dependencies: Dependencies, unit: Unit) => Action | null;
-export declare const healingCities: (dependencies: Dependencies, player: Player, unit: Unit) => City[];
-export declare const retreatToHeal: (dependencies: Dependencies, player: Player, memory: Memory, knowledge: Knowledge, unit: Unit) => Promise<boolean>;
+export declare const healsThisTurn: (
+  dependencies: Dependencies,
+  unit: Unit
+) => boolean;
+export declare const healOrderFor: (
+  dependencies: Dependencies,
+  unit: Unit
+) => Action | null;
+export declare const healingCities: (
+  dependencies: Dependencies,
+  player: Player,
+  unit: Unit
+) => City[];
+export declare const retreatToHeal: (
+  dependencies: Dependencies,
+  player: Player,
+  memory: Memory,
+  knowledge: Knowledge,
+  unit: Unit
+) => Promise<boolean>;
 export default retreatToHeal;

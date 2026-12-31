@@ -126,6 +126,36 @@ describe("a rule set's own computer players' space race (base-spaceship Computer
     ).eql([ApolloProgram]);
   });
 
+  it("plays with a rule set's own kinds of part, and an enabler each player builds", (): void => {
+    class Cockpit extends Part {}
+    class Casing extends Part {}
+
+    const registry = new RequirementRegistry(new RuleRegistry()),
+      requires = (subject: unknown, target: unknown): Requirement =>
+        new Requirement({
+          id: `test:${(subject as { name: string }).name}`,
+          subject: subject as typeof Part,
+          relation: 'requires',
+          targets: [target as typeof SpaceFlight],
+          range: 'player',
+        });
+
+    registry.add(
+      null,
+      requires(Part, ApolloProgram),
+      requires(Cockpit, SpaceFlight),
+      requires(Casing, Plastics)
+    );
+
+    expect(
+      spaceRaceData(
+        registry,
+        layouts(OtherLayout),
+        rulesFor(() => null, false)
+      )
+    ).to.eql({ enablers: [ApolloProgram], advances: [SpaceFlight, Plastics] });
+  });
+
   it("keeps production's fallback shut to parts there: Civ1's own race is played only on Civ1's layout", (): void => {
     expect(playsSpaceRace(requirements(), layouts(OtherLayout))).false;
     expect(playsSpaceRace(requirements(), layouts(Default))).true;

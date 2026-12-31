@@ -6,10 +6,15 @@ import { DisorderPolicy } from '../../lib/City/disorder';
 import Knowledge from '@civ-clone/base-strategy-ai/lib/Knowledge';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 export declare class TradeRates extends AIStrategy {
-    private _disorderPolicy;
-    private _policy;
-    constructor(dependencies: Dependencies, knowledge: Knowledge, disorderPolicy: DisorderPolicy, policy: TradeRatePolicy);
-    handles(action: PlayerAction): boolean;
-    attempt(action: AfterTurn): boolean;
+  private _disorderPolicy;
+  private _policy;
+  constructor(
+    dependencies: Dependencies,
+    knowledge: Knowledge,
+    disorderPolicy: DisorderPolicy,
+    policy: TradeRatePolicy
+  );
+  handles(action: PlayerAction): boolean;
+  attempt(action: AfterTurn): boolean;
 }
 export default TradeRates;

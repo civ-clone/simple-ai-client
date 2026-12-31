@@ -221,9 +221,12 @@ const toggleTile = (dependencies: Dependencies, city: City, tile: Tile) =>
 // How many turns a city stays in disorder for want of food for its Entertainers before it goes hungry instead.
 export const HUNGRY_AFTER = 5;
 
-// The turn each city was first left in disorder for want of food, until it's calm with food to spare: a city in disorder
-//  makes nothing that could calm it, so left alone it would stay so for the rest of the game.
-const inDisorderSince: WeakMap<City, number> = new WeakMap();
+// The turn each city was first left in disorder for want of food, the last turn it was looked at since, and by whom,
+//  until it's calm without going short: a city in disorder makes nothing that could calm it, so left alone it would stay so for the rest of the game.
+const inDisorderSince: WeakMap<
+  City,
+  { since: number; seen: number; player: Player }
+> = new WeakMap();
 
 // Starts from `city` with every Entertainer back at work, then makes Entertainers from its least valuable worked tiles
 //  (`leastValuableWorkedTiles`), one at a time, until the ruleset's rules find it calm, both as it is and, if it will
@@ -234,8 +237,9 @@ const inDisorderSince: WeakMap<City, number> = new WeakMap();
 //  civ-clone/web-renderer#154's luxury rate comes in). An Entertainer the city only needs at its new size isn't made
 //  if it would stop the city growing either. An Entertainer taken from a tile that gives no food is always made.
 //
-// A city that has been in disorder for `HUNGRY_AFTER` turns for want of that food goes hungry: its Entertainers are made
-//  all the same, and it shrinks to a size it can keep calm.
+// A city of more than one citizen that has been in disorder for `HUNGRY_AFTER` turns for want of that food goes hungry:
+//  its Entertainers are made all the same. It loses what the ruleset takes from a city out of food, perhaps the units it
+//  feeds before any citizen, until it's a size it can keep calm.
 //
 // A city that can't be calmed keeps the Entertainers that keep it calm as it stands, if any do, and otherwise has them
 //  all put back to work: they'd cost it food and shields and leave it in disorder all the same.
@@ -259,9 +263,22 @@ export const calmCity = (
 
   const taken: Tile[] = [],
     turn = dependencies.turn.value(),
-    hungry =
-      risk === 'now' &&
-      turn - (inDisorderSince.get(city) ?? turn) >= HUNGRY_AFTER;
+    disorder = inDisorderSince.get(city);
+
+  // A city it hasn't looked at every turn since was another player's in between, so the count starts again.
+  if (
+    disorder &&
+    (disorder.player !== city.player() || turn - disorder.seen > 1)
+  ) {
+    inDisorderSince.delete(city);
+  } else if (disorder) {
+    disorder.seen = turn;
+  }
+
+  const hungry =
+    risk === 'now' &&
+    turn - (inDisorderSince.get(city)?.since ?? turn) >= HUNGRY_AFTER &&
+    dependencies.cityGrowthRegistry.getByCity(city).size() > 1;
 
   // How many of `taken` keep the city calm as it stands, once that's known.
   let calmAsItStands: number | null = risk === 'growth' ? 0 : null,
@@ -314,7 +331,11 @@ export const calmCity = (
     releaseEntertainers(dependencies, knowledge, city);
 
     if (reason === 'food' && !inDisorderSince.has(city)) {
-      inDisorderSince.set(city, turn);
+      inDisorderSince.set(city, {
+        since: turn,
+        seen: turn,
+        player: city.player(),
+      });
     }
 
     return reason;
@@ -323,6 +344,11 @@ export const calmCity = (
   taken
     .slice(calmAsItStands)
     .forEach((tile: Tile) => toggleTile(dependencies, city, tile));
+
+  // Calm as it stands.
+  if (inDisorderSince.has(city) && foodBalance(city.yields()) >= 0) {
+    inDisorderSince.delete(city);
+  }
 
   return reason;
 };

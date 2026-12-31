@@ -62,7 +62,8 @@ import BronzeWorking from '@civ-clone/base-science-advance-bronzeworking/BronzeW
 import NonCombatant from '@civ-clone/base-unit-trait-non-combatant/NonCombatant';
 import Terraforms from '@civ-clone/base-unit-trait-terraforms/Terraforms';
 import TerrainWorkersWanted from '@civ-clone/base-strategy-ai/Rules/TerrainWorkersWanted';
-import { unitTraits } from '@civ-clone/core-unit/Rules/UnitTraits';
+import { hasTrait } from '@civ-clone/core-unit/traits';
+import { UnitTraits, unitTraits } from '@civ-clone/core-unit/Rules/UnitTraits';
 import SettlersFirst from '@civ-clone/base-strategy-ai/Rules/SettlersFirst';
 import BuildPriority from '@civ-clone/core-city-build/Rules/BuildPriority';
 import Criterion from '@civ-clone/core-rule/Criterion';
@@ -526,6 +527,21 @@ describe('buildItemInCity', (): void => {
 
       unitsOut(setup, 1, Labourer);
       expect(setup.choose()).not.equal(Labourer);
+    });
+
+    it('should not build Settlers for the land, where they do no work there', async (): Promise<void> => {
+      const setup = await setUp({ shields: 2, size: 2 });
+
+      expect(setup.choose()).equal(Settlers);
+
+      setup.game.rules.unregister(
+        ...setup.game.rules
+          .get(UnitTraits)
+          .filter((rule) => /\/Settlers\/Terraforms/i.test(rule.id()))
+      );
+
+      expect(hasTrait(Settlers, Terraforms, setup.game.rules)).false;
+      expect(setup.choose()).not.equal(Settlers);
     });
 
     it('should not build one with nothing to do, nor in a city of one citizen', async (): Promise<void> => {

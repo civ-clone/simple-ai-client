@@ -26,8 +26,16 @@ class WorkerTurn extends AIStrategy_1.default {
             (value.hasTrait(FoundsCities_1.default) || value.hasTrait(Terraforms_1.default)));
     }
     async attempt(action) {
-        var _a;
+        var _a, _b;
         const player = action.player(), unit = action.value(), memory = this.memoryFor(player), { actions, target, tile } = (0, unitTurnContextFor_1.default)(this.dependencies(), action), { buildIrrigation, buildMine, buildRoad, foundCity } = actions;
+        // One that founds no cities has nothing to do with sites for them: it works the land whether or not `TerrainWork`
+        //  left it to go to one, and otherwise joins a city or waits in one.
+        if (!unit.hasTrait(FoundsCities_1.default)) {
+            if (!(await ((_a = this._takeTerrainJob) === null || _a === void 0 ? void 0 : _a.call(this, player, memory, unit, actions)))) {
+                await (0, idleWorker_1.default)(this.dependencies(), player, memory, this.knowledge(), unit, actions);
+            }
+            return true;
+        }
         // One of the founders its leader sends overseas before home is full, with no site of its own yet:
         //  it goes for one overseas, if there is one it could be ferried to (`lib/Unit/overseas`, civ-clone/web-renderer#374).
         if (!memory.unitTargetData.has(unit) &&
@@ -52,7 +60,7 @@ class WorkerTurn extends AIStrategy_1.default {
             unit.active() &&
             unit.moves().value() >= 0.1 &&
             (0, settlerWork_1.isBoxedIn)(this.dependencies(), memory, unit)) {
-            if (!(await ((_a = this._takeTerrainJob) === null || _a === void 0 ? void 0 : _a.call(this, player, memory, unit, actions)))) {
+            if (!(await ((_b = this._takeTerrainJob) === null || _b === void 0 ? void 0 : _b.call(this, player, memory, unit, actions)))) {
                 await (0, idleWorker_1.default)(this.dependencies(), player, memory, this.knowledge(), unit, actions);
             }
             return true;

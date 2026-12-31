@@ -13,12 +13,12 @@ export declare const CROWDING_SITE_SCORE: number;
  */
 export declare const crowdingSiteScore: (distance: number) => number;
 type Registries = [
-    gameDifficultyRegistry?: GameDifficultyRegistry,
-    clientRegistry?: ClientRegistry,
-    playerResearchRegistry?: PlayerResearchRegistry,
-    ruleRegistry?: RuleRegistry,
-    cityRegistry?: CityRegistry,
-    terrainFeatureRegistry?: TerrainFeatureRegistry
+  gameDifficultyRegistry?: GameDifficultyRegistry,
+  clientRegistry?: ClientRegistry,
+  playerResearchRegistry?: PlayerResearchRegistry,
+  ruleRegistry?: RuleRegistry,
+  cityRegistry?: CityRegistry,
+  terrainFeatureRegistry?: TerrainFeatureRegistry
 ];
 /**
  * Civ1: above Chieftain, the Settlers of a computer player that knows fewer advances than a person found a city where
@@ -38,5 +38,7 @@ export declare const getRules: (...registries: Registries) => SettlesHere[];
  *  within 4 such a person's, and the site scoring nine eighths of the threshold. Not registered here: a rule set has
  *  it take the other's place (Civ1 Enhanced's, on to start with).
  */
-export declare const getSpacedRules: (...registries: Registries) => SettlesHere[];
+export declare const getSpacedRules: (
+  ...registries: Registries
+) => SettlesHere[];
 export default getRules;

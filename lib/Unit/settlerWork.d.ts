@@ -8,6 +8,19 @@ import Unit from '@civ-clone/core-unit/Unit';
 export declare const STUCK_TURNS = 5;
 export declare const AVOID_TURNS = 20;
 export declare const BOXED_IN_AFTER = 3;
-export declare const isBoxedIn: (dependencies: Dependencies, memory: Memory, unit: Unit) => boolean;
-export declare const settlerWork: (dependencies: Dependencies, player: Player, memory: Memory, knowledge: Knowledge, unit: Unit, tile: Tile, target: Tile | undefined, actions: ActionLookup) => void;
+export declare const isBoxedIn: (
+  dependencies: Dependencies,
+  memory: Memory,
+  unit: Unit
+) => boolean;
+export declare const settlerWork: (
+  dependencies: Dependencies,
+  player: Player,
+  memory: Memory,
+  knowledge: Knowledge,
+  unit: Unit,
+  tile: Tile,
+  target: Tile | undefined,
+  actions: ActionLookup
+) => void;
 export default settlerWork;
