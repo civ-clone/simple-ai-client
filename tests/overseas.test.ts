@@ -1,3 +1,4 @@
+import BasePathFinder from '@civ-clone/simple-world-path/BasePathFinder';
 import {
   Carrier,
   Horseman,
@@ -6,6 +7,7 @@ import {
   Warrior,
 } from '@civ-clone/civ1-unit/Units';
 import OverseasReach from '@civ-clone/base-leader-personality/Rules/Player/OverseasReach';
+import OverseasRoom from '@civ-clone/base-leader-personality/Rules/Player/OverseasRoom';
 import OverseasSettlers from '@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers';
 import Effect from '@civ-clone/core-rule/Effect';
 import Tile from '@civ-clone/core-world/Tile';
@@ -61,6 +63,7 @@ import unloadTransport, {
 } from '../lib/Unit/unloadTransport';
 import { ActiveUnit } from '@civ-clone/civ1-unit/PlayerActions';
 import TravelOverseas from '../Strategies/Unit/TravelOverseas';
+import WorkerTurn from '../Strategies/Unit/WorkerTurn';
 import worldRules from '@civ-clone/civ1-world/registerRules';
 
 // Two islands, A at x 0-3 and B at x 6-8, 5 tall. The sea at x 4 touches only A, at x 5 only B, and at x 9 both (the map
@@ -948,6 +951,197 @@ describe('overseas (civ-clone/web-renderer#211, #374)', (): void => {
         new Warrior(null, player, world.get(1, 1), game.rules)
       )
     ).false;
+  });
+
+  describe('a seafarer, with room left at home (civ-clone/web-renderer#2361)', (): void => {
+    // Leaders whose every founder may go early, with `room` more sites than usual still at home.
+    const seafarer = async () => {
+      const the = await setUp(),
+        { dependencies, game, player, world } = the,
+        room = { sites: 0 },
+        foundAt = (...at: [number, number][]): void =>
+          at.forEach(([x, y]): void => {
+            const city = new City(
+              player,
+              world.get(x, y),
+              '',
+              game.rules,
+              game.workedTiles
+            );
+
+            if (!game.cities.includes(city)) {
+              game.cities.register(city);
+            }
+          }),
+        // The player's own, which the strategies read too.
+        memory = dependencies.memoryRegistry.memoryFor(player),
+        goesFrom = (x: number, y: number): boolean =>
+          settlesOverseas(
+            dependencies,
+            player,
+            memory,
+            new Settlers(null, player, world.get(x, y), game.rules)
+          );
+
+      if (!game.cities.includes(the.port)) {
+        game.cities.register(the.port);
+      }
+
+      game.rules.register(
+        new OverseasSettlers(new Effect(() => 1)),
+        new OverseasRoom(new Effect(() => room.sites))
+      );
+
+      return { ...the, foundAt, goesFrom, memory, room };
+    };
+
+    it('sends founders overseas once it has three cities', async (): Promise<void> => {
+      const { foundAt, goesFrom, memory, room, world } = await seafarer();
+
+      // Six sites at home: as many as count as plenty.
+      memory.targets.goodSitesForCities.push(
+        ...[0, 1, 2, 3, 4, 5].map((y: number) => world.get(y % 4, y % 5))
+      );
+      room.sites = 1;
+      foundAt([0, 0]);
+
+      expect(goesFrom(1, 1)).false;
+
+      foundAt([0, 4]);
+
+      expect(goesFrom(1, 1)).true;
+
+      // Nor with more room than that.
+      memory.targets.goodSitesForCities.push(world.get(2, 3));
+
+      expect(goesFrom(1, 1)).false;
+
+      room.sites = 0;
+
+      expect(goesFrom(1, 1)).false;
+    });
+
+    it("doesn't wait to have explored home, as others do", async (): Promise<void> => {
+      const { foundAt, game, goesFrom, memory, player, room, world } =
+          await seafarer(),
+        known = new PlayerWorld(player, world),
+        unseen = world.get(1, 3);
+
+      foundAt([0, 0], [0, 4]);
+      known.register(
+        ...world.entries().filter((tile: Tile): boolean => tile !== unseen)
+      );
+      game.playerWorlds.unregister(game.playerWorlds.getByPlayer(player));
+      game.playerWorlds.register(known);
+      memory.targets.landTilesToExplore.push(unseen);
+
+      expect(goesFrom(1, 1)).false;
+
+      room.sites = 1;
+
+      expect(goesFrom(1, 1)).true;
+    });
+
+    it('founds where it lands, beside a colony with a port, rather than sail home again', async (): Promise<void> => {
+      const {
+          dependencies,
+          foundAt,
+          game,
+          goesFrom,
+          memory,
+          player,
+          room,
+          trireme,
+          world,
+        } = await seafarer(),
+        site = world.get(8, 4),
+        landed = new Settlers(null, player, site, game.rules);
+
+      game.pathFinders.register(BasePathFinder);
+      foundAt([0, 0], [0, 4], [6, 2]);
+      trireme(5, 2);
+      room.sites = 100;
+      memory.targets.goodSitesForCities.push(site, world.get(1, 2));
+
+      expect(goesFrom(1, 1)).true;
+      expect(goesFrom(8, 4)).false;
+
+      await new WorkerTurn(dependencies, civ1Knowledge).attempt(
+        new ActiveUnit(player, landed)
+      );
+
+      expect(overseasStateFor(memory).passengers.has(landed)).false;
+      expect(landed.tile()).equal(site);
+      expect(landed.destroyed() || landed.busy() !== null).true;
+    });
+
+    it("doesn't send a founder that has sailed already out early again", async (): Promise<void> => {
+      const {
+          dependencies,
+          foundAt,
+          game,
+          memory,
+          player,
+          port,
+          room,
+          trireme,
+          world,
+        } = await seafarer(),
+        founder = new Settlers(null, player, port.tile(), game.rules),
+        goes = (): boolean =>
+          settlesOverseas(dependencies, player, memory, founder);
+
+      foundAt([0, 0], [0, 4]);
+      room.sites = 100;
+      trireme(4, 2);
+
+      expect(goes()).true;
+
+      const passenger = planPassenger(
+        dependencies,
+        player,
+        memory,
+        founder,
+        'founder',
+        [world.get(6, 2)]
+      )!;
+
+      // Not for its plan alone: only once it's aboard.
+      expect(goes()).true;
+      expect(travel(dependencies, player, memory, founder, passenger)).true;
+      expect(founder.tile()).equal(world.get(4, 2));
+
+      // Home again, its site taken.
+      dropPassenger(memory, founder);
+      founder.setTile(port.tile());
+
+      expect(goes()).false;
+
+      // As anybody else's does again, with no liking for the sea.
+      room.sites = 0;
+
+      expect(goes()).true;
+    });
+
+    it('has no homeland to leave while no landmass has most of its cities', async (): Promise<void> => {
+      const { foundAt, goesFrom, memory, room, world } = await seafarer();
+
+      room.sites = 100;
+      // Plenty on both.
+      [0, 1, 2, 6, 7, 8].forEach((x: number): void => {
+        memory.targets.goodSitesForCities.push(
+          world.get(x, 1),
+          world.get(x, 3)
+        );
+      });
+      foundAt([0, 0], [0, 4], [6, 0], [6, 2]);
+
+      expect([goesFrom(1, 1), goesFrom(8, 4)]).eql([true, false]);
+
+      foundAt([6, 4]);
+
+      expect([goesFrom(1, 1), goesFrom(8, 4)]).eql([false, false]);
+    });
   });
 
   it("leaves at home the founders of the cities a leader who stays ashore won't send, once it has three (civ-clone/web-renderer#2361)", async (): Promise<void> => {
