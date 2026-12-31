@@ -29,61 +29,33 @@ import Unit from '@civ-clone/core-unit/Unit';
 import Government from '@civ-clone/core-government/Government';
 import './lib/Diplomacy/negotiate';
 export declare class SimpleAIClient extends StrategyAIClient {
-  private _dependencies;
-  private _knowledge;
-  private _strategies;
-  private memory;
-  private get _lastUnitMoves();
-  private get _unitPathData();
-  private get _unitTargetData();
-  private get _citiesToLiberate();
-  private get _enemyCitiesToAttack();
-  private get _enemyUnitsToAttack();
-  private get _goodSitesForCities();
-  private get _landTilesToExplore();
-  private _extraActions;
-  private get _seaTilesToExplore();
-  private get _undefendedCities();
-  constructor(
-    player: Player,
-    cityRegistry?: CityRegistry,
-    cityBuildRegistry?: CityBuildRegistry,
-    cityGrowthRegistry?: CityGrowthRegistry,
-    goodyHutRegistry?: GoodyHutRegistry,
-    pathFinderRegistry?: PathFinderRegistry,
-    playerGovernmentRegistry?: PlayerGovernmentRegistry,
-    playerResearchRegistry?: PlayerResearchRegistry,
-    playerTreasuryRegistry?: PlayerTreasuryRegistry,
-    playerWorldRegistry?: PlayerWorldRegistry,
-    ruleRegistry?: RuleRegistry,
-    terrainFeatureRegistry?: TerrainFeatureRegistry,
-    tileImprovementRegistry?: TileImprovementRegistry,
-    unitImprovementRegistry?: UnitImprovementRegistry,
-    unitRegistry?: UnitRegistry,
-    engine?: Engine,
-    clientRegistry?: ClientRegistry,
-    interactionRegistry?: InteractionRegistry,
-    turn?: Turn,
-    randomNumberGenerator?: () => number,
-    strategyNoteRegistry?: StrategyNoteRegistry,
-    workedTileRegistry?: WorkedTileRegistry,
-    pendingEffectRegistry?: PendingEffectRegistry,
-    strategyRegistry?: StrategyRegistry
-  );
-  scoreUnitMove(unit: Unit, tile: Tile): number;
-  moveUnit(unit: Unit): Promise<void>;
-  preProcessTurn(): void;
-  protected actionFailed(
-    action: MandatoryPlayerAction,
-    error: unknown
-  ): boolean;
-  protected actionLimit(): number;
-  takeTurn(): Promise<void>;
-  protected actionLimitReached(action: MandatoryPlayerAction): void;
-  protected unhandledAction(action: MandatoryPlayerAction): void;
-  private buildItemInCity;
-  cityLost(city: City, player: Player | null, destroyed: boolean): void;
-  governmentAvailable(GovernmentType: typeof Government): boolean;
-  unitDestroyed(unit: Unit, player: Player | null): void;
+    private _dependencies;
+    private _knowledge;
+    private _strategies;
+    private memory;
+    private get _lastUnitMoves();
+    private get _unitPathData();
+    private get _unitTargetData();
+    private get _citiesToLiberate();
+    private get _enemyCitiesToAttack();
+    private get _enemyUnitsToAttack();
+    private get _goodSitesForCities();
+    private get _landTilesToExplore();
+    private _extraActions;
+    private get _seaTilesToExplore();
+    private get _undefendedCities();
+    constructor(player: Player, cityRegistry?: CityRegistry, cityBuildRegistry?: CityBuildRegistry, cityGrowthRegistry?: CityGrowthRegistry, goodyHutRegistry?: GoodyHutRegistry, pathFinderRegistry?: PathFinderRegistry, playerGovernmentRegistry?: PlayerGovernmentRegistry, playerResearchRegistry?: PlayerResearchRegistry, playerTreasuryRegistry?: PlayerTreasuryRegistry, playerWorldRegistry?: PlayerWorldRegistry, ruleRegistry?: RuleRegistry, terrainFeatureRegistry?: TerrainFeatureRegistry, tileImprovementRegistry?: TileImprovementRegistry, unitImprovementRegistry?: UnitImprovementRegistry, unitRegistry?: UnitRegistry, engine?: Engine, clientRegistry?: ClientRegistry, interactionRegistry?: InteractionRegistry, turn?: Turn, randomNumberGenerator?: () => number, strategyNoteRegistry?: StrategyNoteRegistry, workedTileRegistry?: WorkedTileRegistry, pendingEffectRegistry?: PendingEffectRegistry, strategyRegistry?: StrategyRegistry);
+    scoreUnitMove(unit: Unit, tile: Tile): number;
+    moveUnit(unit: Unit): Promise<void>;
+    preProcessTurn(): void;
+    protected actionFailed(action: MandatoryPlayerAction, error: unknown): boolean;
+    protected actionLimit(): number;
+    takeTurn(): Promise<void>;
+    protected actionLimitReached(action: MandatoryPlayerAction): void;
+    protected unhandledAction(action: MandatoryPlayerAction): void;
+    private buildItemInCity;
+    cityLost(city: City, player: Player | null, destroyed: boolean): void;
+    governmentAvailable(GovernmentType: typeof Government): boolean;
+    unitDestroyed(unit: Unit, player: Player | null): void;
 }
 export default SimpleAIClient;

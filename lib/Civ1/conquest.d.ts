@@ -18,7 +18,4 @@ export default civ1ConquestPolicy;
  * city's part weighed against its other builds alone. For the strategies that do, not for the campaign itself, which
  * goes on beside them.
  */
-export declare const givingWayToSpace: (
-  conquest: VictoryGoal,
-  space: VictoryGoal
-) => VictoryGoal;
+export declare const givingWayToSpace: (conquest: VictoryGoal, space: VictoryGoal) => VictoryGoal;

@@ -4,9 +4,7 @@ import MandatoryPlayerAction from '@civ-clone/core-player/MandatoryPlayerAction'
 import Player from '@civ-clone/core-player/Player';
 import Strategy from '@civ-clone/core-strategy/Strategy';
 import StrategyAIClient from '@civ-clone/core-strategy-ai-client/StrategyAIClient';
-export declare const createBarbarianStrategies: (
-  dependencies: Dependencies
-) => Strategy[];
+export declare const createBarbarianStrategies: (dependencies: Dependencies) => Strategy[];
 /**
  * The barbarians' client (civ-clone/web-renderer#169): an `AIClient`, so `isHuman` and the hooks that tell a computer
  * player from a person treat it as one, with a strategy pack of its own rather than `SimpleAIClient`'s, which plans
@@ -14,16 +12,9 @@ export declare const createBarbarianStrategies: (
  * when `player:spawned` names a barbarian. What differs between rule sets it asks of the rule set (`lib/Barbarian/raid`).
  */
 export declare class BarbarianClient extends StrategyAIClient {
-  private _dependencies;
-  constructor(
-    player: Player,
-    dependencies?: Dependencies,
-    strategyRegistry?: StrategyRegistry
-  );
-  protected actionFailed(
-    action: MandatoryPlayerAction,
-    error: unknown
-  ): boolean;
-  protected unhandledAction(action: MandatoryPlayerAction): void;
+    private _dependencies;
+    constructor(player: Player, dependencies?: Dependencies, strategyRegistry?: StrategyRegistry);
+    protected actionFailed(action: MandatoryPlayerAction, error: unknown): boolean;
+    protected unhandledAction(action: MandatoryPlayerAction): void;
 }
 export default BarbarianClient;

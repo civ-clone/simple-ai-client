@@ -8,15 +8,11 @@ import Knowledge from '@civ-clone/base-strategy-ai/lib/Knowledge';
 import Player from '@civ-clone/core-player/Player';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 export declare class ChooseProduction extends AIStrategy {
-  private _policyFor;
-  constructor(
-    dependencies: Dependencies,
-    knowledge: Knowledge,
-    policyFor?: (player: Player) => ProductionPolicy
-  );
-  handles(action: PlayerAction): boolean;
-  attempt(action: PlayerAction<CityBuild> | BeforeTurn): boolean;
-  reviewCapitalization(player: Player): void;
-  choose(player: Player, city: City): void;
+    private _policyFor;
+    constructor(dependencies: Dependencies, knowledge: Knowledge, policyFor?: (player: Player) => ProductionPolicy);
+    handles(action: PlayerAction): boolean;
+    attempt(action: PlayerAction<CityBuild> | BeforeTurn): boolean;
+    reviewCapitalization(player: Player): void;
+    choose(player: Player, city: City): void;
 }
 export default ChooseProduction;
