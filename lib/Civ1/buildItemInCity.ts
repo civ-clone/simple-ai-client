@@ -143,6 +143,8 @@ export interface ProductionPolicy {
     reinforcement: number;
     settlers: number;
     wonder: number;
+    // A worker that can't found a city, where the ruleset has one (never in Civ1 or Civ2, whose Settlers do the work).
+    worker: number;
     // A Caravan for a city with a route to spare, and a Diplomat or Spy, where the ruleset makes them worth it
     //  (`lib/Unit/envoys`; never in Civ1).
     trader: number;
@@ -171,6 +173,7 @@ export const defaultProductionPolicy: ProductionPolicy = {
     reinforcement: 3,
     settlers: 4,
     wonder: 3,
+    worker: 5,
     trader: 1,
     agent: 0.5,
   },
@@ -242,13 +245,15 @@ const settlersWouldHaveWork = (
     ) &&
       reachesOverseas(dependencies, player, city) &&
       canFerryFromLandmassOf(dependencies, player, city.tile())) ||
-    hasOpenTerrainJob(
-      dependencies,
-      player,
-      dependencies.memoryRegistry.memoryFor(player),
-      civ1TerrainPolicy,
-      reachable
-    )
+    // Not where the ruleset has other units work the land.
+    (hasTrait(Settlers, Terraforms, dependencies.ruleRegistry) &&
+      hasOpenTerrainJob(
+        dependencies,
+        player,
+        dependencies.memoryRegistry.memoryFor(player),
+        civ1TerrainPolicy,
+        reachable
+      ))
   );
 };
 
@@ -266,6 +271,12 @@ const isExplorerType = (dependencies: Dependencies, item: object): boolean =>
   isLandUnitType(item) &&
   !hasTrait(item as typeof Unit, Terraforms, dependencies.ruleRegistry) &&
   baseYieldOf(dependencies, item, Attack) > 0;
+
+// A unit type that only works the land: it `Terraforms` and doesn't found cities.
+const isWorkerType = (dependencies: Dependencies, item: object): boolean =>
+  isLandUnitType(item) &&
+  hasTrait(item as typeof Unit, Terraforms, dependencies.ruleRegistry) &&
+  !hasTrait(item as typeof Unit, FoundsCities, dependencies.ruleRegistry);
 
 // How many of the player's units match `isUnit`, and how many more its cities are building that match `isType`, so
 //  that cities choosing in the same turn don't all build the last one wanted.
@@ -677,6 +688,44 @@ export const buildItemInCity = (
       //  a seventh of the land explored by turn 150 in the arena.
       false
     );
+  }
+
+  // Workers that can't found cities, where the ruleset has them, as many as the terrain policy keeps on the land and at
+  //  least one, while there's a job there that none of the player's has taken. Ahead of the leader's tastes, as
+  //  explorers are: `LandCare` is in how many are wanted.
+  const [worker] = availableUnits
+    .filter((buildItem: BuildItem): boolean =>
+      isWorkerType(dependencies, buildItem.item())
+    )
+    .sort(
+      (a: BuildItem, b: BuildItem): number =>
+        a.cost().value() - b.cost().value() || byName(a, b)
+    );
+
+  if (worker && cityGrowth.size() > 1) {
+    const workers = unitsAndOrders(
+        dependencies,
+        player,
+        (unit: Unit): boolean => isWorkerType(dependencies, unit.constructor),
+        (item: object): boolean => isWorkerType(dependencies, item)
+      ),
+      wanted = Math.max(
+        1,
+        civ1TerrainPolicy.workersWanted(dependencies, player)
+      );
+
+    if (
+      workers < wanted &&
+      hasOpenTerrainJob(
+        dependencies,
+        player,
+        dependencies.memoryRegistry.memoryFor(player),
+        civ1TerrainPolicy,
+        continentOf(dependencies.turn.value(), city.tile())
+      )
+    ) {
+      addNeed(worker, policy.needs.worker, workers, wanted, false);
+    }
   }
 
   // Always Build Cities

@@ -43,6 +43,7 @@ export declare const releaseEntertainers: (
   knowledge: Knowledge,
   city: City
 ) => void;
+export declare const HUNGRY_AFTER = 5;
 export declare const calmCity: (
   dependencies: Dependencies,
   knowledge: Knowledge,

@@ -59,6 +59,11 @@ import BuildItem from '@civ-clone/core-city-build/BuildItem';
 import { Pyramids } from '@civ-clone/civ1-wonder/Wonders';
 import wonderCosts from '@civ-clone/civ1-wonder/Rules/City/build-cost';
 import BronzeWorking from '@civ-clone/base-science-advance-bronzeworking/BronzeWorking';
+import NonCombatant from '@civ-clone/base-unit-trait-non-combatant/NonCombatant';
+import Terraforms from '@civ-clone/base-unit-trait-terraforms/Terraforms';
+import TerrainWorkersWanted from '@civ-clone/base-strategy-ai/Rules/TerrainWorkersWanted';
+import { hasTrait } from '@civ-clone/core-unit/traits';
+import { UnitTraits, unitTraits } from '@civ-clone/core-unit/Rules/UnitTraits';
 import SettlersFirst from '@civ-clone/base-strategy-ai/Rules/SettlersFirst';
 import BuildPriority from '@civ-clone/core-city-build/Rules/BuildPriority';
 import Criterion from '@civ-clone/core-rule/Criterion';
@@ -477,6 +482,82 @@ describe('buildItemInCity', (): void => {
 
     it('should not start a ship to explore with that would leave the city no shields to spare', async (): Promise<void> => {
       expect(await shipFor(1)).null;
+    });
+  });
+
+  describe('workers that found no cities', (): void => {
+    // Only for the land: it terraforms and founds nothing. Settlers do that work in Civ1 and Civ2.
+    class Labourer extends Warrior {}
+
+    const withLabourers = async (
+      options: Parameters<typeof setUp>[0]
+    ): Promise<SetUp> => {
+      const setup = await setUp(options);
+
+      setup.game.availableCityBuildItems.register(
+        Labourer as unknown as IBuildable
+      );
+      setup.game.rules.register(
+        ...unitTraits('test', Labourer, NonCombatant, Terraforms)
+      );
+      // As many Settlers as it wants, all on the land, so that only the land is left to want anything for.
+      unitsOut(setup, 3, Settlers);
+
+      return setup;
+    };
+
+    it('should build one while there is a job for it and none to do it, and no more than the policy keeps', async (): Promise<void> => {
+      // Grassland, worth a road.
+      const setup = await withLabourers({ shields: 2, size: 2 });
+
+      expect(setup.choose()).equal(Labourer);
+
+      unitsOut(setup, 1, Labourer);
+      expect(setup.choose()).not.equal(Labourer);
+    });
+
+    it('should build as many as the rule set wants', async (): Promise<void> => {
+      const setup = await withLabourers({ shields: 2, size: 2 });
+
+      setup.game.rules.register(
+        new TerrainWorkersWanted(new Effect((): number => 2))
+      );
+      unitsOut(setup, 1, Labourer);
+      expect(setup.choose()).equal(Labourer);
+
+      unitsOut(setup, 1, Labourer);
+      expect(setup.choose()).not.equal(Labourer);
+    });
+
+    it('should not build Settlers for the land, where they do no work there', async (): Promise<void> => {
+      const setup = await setUp({ shields: 2, size: 2 });
+
+      expect(setup.choose()).equal(Settlers);
+
+      setup.game.rules.unregister(
+        ...setup.game.rules
+          .get(UnitTraits)
+          .filter((rule) => /\/Settlers\/Terraforms/i.test(rule.id()))
+      );
+
+      expect(hasTrait(Settlers, Terraforms, setup.game.rules)).false;
+      expect(setup.choose()).not.equal(Settlers);
+    });
+
+    it('should not build one with nothing to do, nor in a city of one citizen', async (): Promise<void> => {
+      // Tundra, which isn't worth improving in Civ1.
+      expect(
+        (
+          await withLabourers({
+            map: '4TO4TO'.repeat(5),
+            shields: 2,
+            size: 2,
+          })
+        ).choose()
+      ).not.equal(Labourer);
+      expect((await withLabourers({ shields: 2, size: 1 })).choose()).not.equal(
+        Labourer
+      );
     });
   });
 

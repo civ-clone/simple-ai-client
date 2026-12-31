@@ -11,6 +11,7 @@ import {
 import { CeremonialBurial, Currency } from '@civ-clone/civ1-science/Advances';
 import { Despotism, Monarchy } from '@civ-clone/civ1-government/Governments';
 import {
+  HUNGRY_AFTER,
   calmCity,
   inDisorder,
   leastValuableWorkedTiles,
@@ -240,6 +241,56 @@ describe('PreventDisorder', (): void => {
     expect(disorder(setup)).true;
     expect(entertainers(setup)).to.equal(0);
     expect(food(setup)).to.equal(3);
+    expect(uncalmed(setup)).to.deep.equal(['food']);
+  });
+
+  it('should let a city that stays in disorder go hungry rather than leave it so for good', async (): Promise<void> => {
+    const setup = await setUp({ irrigated: false });
+
+    await setup.afterTurn();
+
+    for (let turn = 1; turn < HUNGRY_AFTER; turn++) {
+      setup.game.turn.increment();
+      await setup.afterTurn();
+    }
+
+    expect(disorder(setup)).true;
+    expect(uncalmed(setup)).to.deep.equal(['food']);
+
+    setup.game.turn.increment();
+    await setup.afterTurn();
+
+    expect(disorder(setup)).false;
+    expect(food(setup)).lessThan(0);
+    expect(setup.memory.uncalmedCities.size).to.equal(0);
+
+    // And it goes on so, until it has shrunk to a size it can feed calm.
+    setup.game.turn.increment();
+    await setup.afterTurn();
+
+    expect(disorder(setup)).false;
+
+    setup.game.cityGrowth.getByCity(setup.city).shrink();
+    setup.game.turn.increment();
+    await setup.afterTurn();
+
+    expect(disorder(setup)).false;
+    expect(food(setup)).least(0);
+  });
+
+  it('should count turns of disorder afresh for a city it has not had all the while', async (): Promise<void> => {
+    const setup = await setUp({ irrigated: false });
+
+    await setup.afterTurn();
+
+    // Lost, and taken back later.
+    for (let turn = 0; turn < HUNGRY_AFTER; turn++) {
+      setup.game.turn.increment();
+    }
+
+    await setup.afterTurn();
+
+    expect(disorder(setup)).true;
     expect(uncalmed(setup)).to.deep.equal(['food']);
   });
 

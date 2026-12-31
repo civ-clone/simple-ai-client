@@ -32,8 +32,8 @@ export declare const rulesPlaySpaceRace: (
 /**
  * What the rule set says the ship needs, from its `requirements`, when this policy plays the space race: `null` unless
  * the game's layout is Civ1's (`buildsOnDefaultLayout`) or the rule set has its computer players' own rules
- * (`rulesPlaySpaceRace`), every part this policy builds requires an advance and every part requires something built by
- * anyone (`range: 'world'`). Read afresh each time: the entries are a few hundred, and a replaced entry changes no
+ * (`rulesPlaySpaceRace`), every part (of those this policy builds, or of the rule set's own) requires an advance and
+ * every part requires something built (`requiredForSpace`). Read afresh each time: the entries are a few hundred, and a replaced entry changes no
  * count.
  */
 export declare const spaceRaceData: (

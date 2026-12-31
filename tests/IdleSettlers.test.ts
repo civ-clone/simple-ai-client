@@ -25,7 +25,10 @@ import { civ1TerrainPolicy } from '../lib/Civ1/terrain';
 import { couldFeedAnother, couldJoin } from '../lib/Unit/idleWorker';
 import { expect } from 'chai';
 import { instance as memoryRegistryInstance } from '@civ-clone/base-strategy-ai/lib/MemoryRegistry';
-import { terrainJobs } from '@civ-clone/base-strategy-terrain-work/lib/Unit/terrainWork';
+import {
+  terrainJobs,
+  terrainWork,
+} from '@civ-clone/base-strategy-terrain-work/lib/Unit/terrainWork';
 
 // A worker that's never offered `JoinCity`: Civ1's rule offers it to units that found cities alone. It moves as Settlers
 //  do, and improves terrain (`Terraforms`) but founds no city.
@@ -108,6 +111,45 @@ describe('idle Settlers', (): void => {
       terrainJobs(memoryRegistryInstance.memoryFor(setup.player)).has(settlers)
     ).true;
     expect(sizeOf(setup, city)).to.equal(3);
+  });
+
+  it('should have a worker that founds no cities work the land, whatever city sites there are', async (): Promise<void> => {
+    const setup = withLabourers(await unitGame(MAP, 3, 12, Despotism)),
+      city = setup.addCity(1, 1, 3),
+      memory = memoryRegistryInstance.memoryFor(setup.player),
+      labourer = setup.addUnit(Labourer, 1, 1, city),
+      site = setup.world.get(3, 1);
+
+    memory.targets.goodSitesForCities.push(site);
+
+    // Civ1 wants no worker kept on the land with one city, so `TerrainWork` leaves it to go to the site.
+    expect(
+      await new WorkerTurn(
+        setup.dependencies,
+        civ1Knowledge,
+        (player, memory, unit, actions) =>
+          terrainWork(
+            setup.dependencies,
+            player,
+            memory,
+            civ1TerrainPolicy,
+            unit,
+            actions,
+            () =>
+              travelToPathEnd(
+                setup.dependencies,
+                player,
+                memory,
+                civ1Knowledge,
+                unit
+              )
+          )
+      ).attempt(new ActiveUnit(setup.player, labourer))
+    ).true;
+
+    expect(terrainJobs(memory).has(labourer)).true;
+    expect(memory.unitTargetData.get(labourer)).not.equal(site);
+    expect(memory.targets.goodSitesForCities).include(site);
   });
 
   it('should head for a city site rather than join a city', async (): Promise<void> => {

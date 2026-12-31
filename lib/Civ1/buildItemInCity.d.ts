@@ -28,6 +28,7 @@ export interface ProductionPolicy {
     reinforcement: number;
     settlers: number;
     wonder: number;
+    worker: number;
     trader: number;
     agent: number;
   };
