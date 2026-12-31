@@ -67,6 +67,7 @@ export declare const mustered: (
   passenger: Passenger
 ) => boolean;
 export declare const SCARCE_SITES = 6;
+export declare const SEAFARING_CITIES = 3;
 export declare const settlesOverseas: (
   dependencies: Dependencies,
   player: Player,

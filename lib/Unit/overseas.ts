@@ -18,6 +18,7 @@ import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/At
 import { militaryStrength } from '@civ-clone/core-power/lib/strength';
 import { product, sum } from '@civ-clone/base-leader-personality/lib/combine';
 import OverseasReach from '@civ-clone/base-leader-personality/Rules/Player/OverseasReach';
+import OverseasRoom from '@civ-clone/base-leader-personality/Rules/Player/OverseasRoom';
 import OverseasSettlers from '@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers';
 import Action from '@civ-clone/core-unit/Action';
 import City from '@civ-clone/core-city/City';
@@ -66,6 +67,9 @@ interface OverseasState {
 }
 
 const states = new WeakMap<Memory, OverseasState>();
+
+// The units that have boarded a ship to go overseas, wherever they are since.
+const sailed = new WeakSet<Unit>();
 
 export const overseasStateFor = (memory: Memory): OverseasState => {
   if (!states.has(memory)) {
@@ -320,6 +324,7 @@ export const travel = (
       mustered(dependencies, player, memory, passenger))
   ) {
     overseasStateFor(memory).origins.set(unit, landmassOf(dependencies, tile));
+    sailed.add(unit);
 
     // The `instanceof` narrows it to a type that isn't assignable to `Action` (civ-clone/web-renderer#21).
     unit.action(embark as unknown as Action);
@@ -410,23 +415,61 @@ const shareOf = (unit: Unit): number =>
 // How few sites for cities a landmass has left, by the survey's board, for it to count as filling up.
 export const SCARCE_SITES = 6;
 
+// How many cities a player has before its leader's liking for the sea sends founders away from room at home
+//  (`OverseasRoom`, civ-clone/web-renderer#2361).
+export const SEAFARING_CITIES = 3;
+
+// Whether `landmass` is the player's homeland, which a seafarer leaves with room to spare: most of its cities are on it.
+//  Only ever one landmass is, or founders would be sent back and forth.
+const isHomeland = (
+  dependencies: Dependencies,
+  player: Player,
+  landmass: Set<Tile>
+): boolean => {
+  const cities = dependencies.cityRegistry.getByPlayer(player),
+    here = cities.filter((city: City): boolean =>
+      landmass.has(city.tile())
+    ).length;
+
+  return here * 2 > cities.length;
+};
+
 // Whether `unit`'s landmass is filling up, with fewer than `SCARCE_SITES` sites left (Dom, on
 //  civ-clone/web-renderer#374). Counting a landmass shared with another player too sent Expansionists away from room
 //  they had at home, and they founded fewer cities.
 //  Not before the player has explored it: until then it knows of few sites however many there are
 //  (civ-clone/web-renderer#2361).
+//  A leader with `OverseasRoom` counts its homeland as filling up that many sites sooner, explored or not.
 const homeIsFillingUp = (
   dependencies: Dependencies,
   player: Player,
   memory: Memory,
   unit: Unit
 ): boolean => {
-  const home = landmassOf(dependencies, unit.tile());
+  const home = landmassOf(dependencies, unit.tile()),
+    sites = memory.targets.goodSitesForCities.filter((tile: Tile): boolean =>
+      home.has(tile)
+    ).length,
+    room = sum(dependencies.ruleRegistry, OverseasRoom, player);
+
+  // A seafarer leaves its homeland with room to spare, so what it has yet to explore there doesn't matter to it. No other
+  //  landmass counts: a colony on a small island always has few sites left, and founders put ashore there would be sent
+  //  straight back. Nor does one that has sailed already leave early again, or it would come and go for as long as it
+  //  found its site taken. So away from its homeland, and with its cities evenly split between two, a seafarer waits
+  //  longer than others would: until there's nothing left to do where it is.
+  if (
+    room > 0 &&
+    dependencies.cityRegistry.getByPlayer(player).length >= SEAFARING_CITIES
+  ) {
+    return (
+      !sailed.has(unit) &&
+      isHomeland(dependencies, player, home) &&
+      sites < SCARCE_SITES + room
+    );
+  }
 
   return (
-    memory.targets.goodSitesForCities.filter((tile: Tile): boolean =>
-      home.has(tile)
-    ).length < SCARCE_SITES &&
+    sites < SCARCE_SITES &&
     explored(dependencies, player, memory, home, claimed(memory))
   );
 };
