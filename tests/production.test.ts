@@ -65,7 +65,9 @@ import TerrainWorkersWanted from '@civ-clone/base-strategy-ai/Rules/TerrainWorke
 import { hasTrait } from '@civ-clone/core-unit/traits';
 import { UnitTraits, unitTraits } from '@civ-clone/core-unit/Rules/UnitTraits';
 import SettlersFirst from '@civ-clone/base-strategy-ai/Rules/SettlersFirst';
+import UnitsWanted from '@civ-clone/base-strategy-ai/Rules/UnitsWanted';
 import BuildPriority from '@civ-clone/core-city-build/Rules/BuildPriority';
+import BuildWeight from '@civ-clone/base-leader-personality/Rules/Player/BuildWeight';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Effect from '@civ-clone/core-rule/Effect';
 import { autoBuildable } from '@civ-clone/civ1-city/lib/autoBuild';
@@ -306,6 +308,52 @@ describe('buildItemInCity', (): void => {
 
     it('should not build them in a city of one citizen', async (): Promise<void> => {
       expect(await setUpFirst({ first: true, size: 1 })).equal(Warrior);
+    });
+  });
+
+  describe('units the rule set asks for (UnitsWanted)', (): void => {
+    it('should be built for as much as they are needed, until there are enough', async (): Promise<void> => {
+      const setup = await setUp({ shields: 2 }),
+        offered: (typeof Unit)[] = [];
+      let need = 0,
+        have = 0;
+
+      expect(isUnit(setup.choose())).false;
+
+      setup.game.rules.register(
+        new UnitsWanted(
+          new Effect((city, offers) => {
+            offered.push(...offers.map(({ unit }) => unit));
+
+            return { unit: Warrior, need, have, wanted: 1 };
+          })
+        )
+      );
+
+      expect(isUnit(setup.choose())).false;
+      expect(offered).include(Warrior);
+
+      need = 50;
+      expect(setup.choose()).equal(Warrior);
+
+      have = 1;
+      expect(isUnit(setup.choose())).false;
+    });
+
+    it('should be weighed by the leader, as what fights is', async (): Promise<void> => {
+      const setup = await setUp({ shields: 2 });
+
+      setup.game.rules.register(
+        new UnitsWanted(
+          new Effect(() => ({ unit: Warrior, need: 50, have: 0, wanted: 1 }))
+        ),
+        new BuildWeight(
+          new Criterion((player, item): boolean => item === Warrior),
+          new Effect((): number => 0)
+        )
+      );
+
+      expect(isUnit(setup.choose())).false;
     });
   });
 
