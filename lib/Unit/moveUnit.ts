@@ -30,6 +30,7 @@ import { Naval } from '@civ-clone/library-unit/Types';
 import canNegotiate from '../Diplomacy/negotiate';
 import coastalPath, { coastalPathToAny } from './coastalPath';
 import { isFerrying } from './overseas';
+import { mayEnter } from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
 import scoreUnitMove, {
   offersAlliedRepair,
@@ -338,6 +339,13 @@ export const moveUnit = async (
           toExplore = new Set<Tile>(
             exploring ? [destination, ...memory.targets.seaTilesToExplore] : []
           ),
+          // Water another player's ship holds, or the rules close to this one, would stop it on the way, or start a fight.
+          isOpen = (tile: Tile): boolean =>
+            known(tile) &&
+            dependencies.unitRegistry
+              .getByTile(tile)
+              .every((other: Unit): boolean => other.player() === player) &&
+            mayEnter(unit, tile, dependencies.ruleRegistry),
           // One exploring goes to the nearest coast it can reach with something to see, rather than as near as it can get
           //  to that one.
           coastal =
@@ -346,7 +354,7 @@ export const moveUnit = async (
                   unit,
                   (tile: Tile): boolean =>
                     toExplore.has(tile) && showsMore(tile),
-                  { known }
+                  { known: isOpen }
                 )
               : null) ??
             coastalPath(unit, destination, {

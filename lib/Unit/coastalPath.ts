@@ -89,10 +89,10 @@ export const coastalPath = (
   return nearest === start ? null : pathTo(nearest);
 };
 
-// The shortest way from `unit`'s tile over coastal water to a tile `isTarget` picks, or `null` if it reaches none: for a
-//  ship that stays near the coast, sent to explore. The nearest water to explore is mostly out at sea, or by a coast
-//  across it, where it can't go, so a ship as near that as it could get stayed there for the rest of the game, with coast left to explore
-//  (civ-clone/web-renderer#2361).
+// The shortest way from `unit`'s tile over coastal water it may cross (`known`) to a tile `isTarget` picks, or `null` if
+//  it reaches none: for a ship that stays near the coast, sent to explore. The nearest water to explore is mostly out at
+//  sea, or by a coast across it, where such a ship can't go. It used to go as near that as it could and stay there for
+//  the rest of the game, with coast of its own left to explore (civ-clone/web-renderer#2361).
 export const coastalPathToAny = (
   unit: Unit,
   isTarget: (tile: Tile) => boolean,
