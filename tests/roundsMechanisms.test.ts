@@ -1,3 +1,4 @@
+import BattleOdds from '@civ-clone/base-strategy-ai/Rules/BattleOdds';
 // The computer players in a ruleset with Civ2's combat and units (civ-clone/web-renderer#1007, M2b): battles in rounds
 //  with hit points and firepower, damage and healing, and aircraft fuel. Each is built here from its base package on top
 //  of a small Civ1 game, as a ruleset would register it, and checked against the same game without it.
@@ -173,6 +174,12 @@ describe('rounds mechanisms', (): void => {
           target.tile()
         )
       ).below(0);
+
+      // A ruleset that knows its own odds is taken at its word, even at none.
+      dependencies.ruleRegistry.register(
+        new BattleOdds(new Effect((): number => 0))
+      );
+      expect(attackOdds(dependencies, knights, target.tile())).equal(0);
     });
 
     it('should attack at worse odds an enemy beside one of its cities', async (): Promise<void> => {

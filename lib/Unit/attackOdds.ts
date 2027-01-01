@@ -15,6 +15,7 @@ import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import { applyCombatModifiers } from '@civ-clone/base-combat-rounds/lib/CombatModifiers';
+import { battleOdds } from '@civ-clone/base-strategy-ai/Rules/BattleOdds';
 import { combatTerms } from '@civ-clone/base-combat-rounds/lib/combatRoundsRules';
 import { product } from '@civ-clone/base-leader-personality/lib/combine';
 import strength from '@civ-clone/core-unit/strength';
@@ -89,7 +90,14 @@ export const attackOdds = (
   }
 
   const [defender, attack, defence] = defending,
-    terms = applyCombatModifiers(
+    told = battleOdds(ruleRegistry, attacker, defender, attack, defence);
+
+  // The ruleset's own, where it says (`BattleOdds`): never in Civ1 or Civ2.
+  if (told !== null) {
+    return told;
+  }
+
+  const terms = applyCombatModifiers(
       ruleRegistry,
       attacker,
       defender,

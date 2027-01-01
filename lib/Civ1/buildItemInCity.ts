@@ -11,6 +11,9 @@
 //  to attack (civ-clone/web-renderer#424). Apart from a missing defender, explorers and Settlers, no unit is started
 //  that would leave the city no shields to spare once it has to support it (civ-clone/web-renderer#229).
 import { settlersFirst } from '@civ-clone/base-strategy-ai/Rules/SettlersFirst';
+import UnitsWanted, {
+  unitsWanted,
+} from '@civ-clone/base-strategy-ai/Rules/UnitsWanted';
 import Terraforms from '@civ-clone/base-unit-trait-terraforms/Terraforms';
 import FoundsCities from '@civ-clone/base-unit-trait-founds-cities/FoundsCities';
 import { hasTrait, isA } from '@civ-clone/core-unit/traits';
@@ -921,6 +924,27 @@ export const buildItemInCity = (
       wanted[0]
     );
   });
+
+  // Whatever else the ruleset asks for of the units the city can support (`UnitsWanted`): Civ3's guns, say, which have
+  //  neither attack nor defence. Civ1 and Civ2 have no such rule, so there nothing is even priced.
+  if (dependencies.ruleRegistry.get(UnitsWanted).length > 0) {
+    unitsWanted(
+      dependencies.ruleRegistry,
+      city,
+      available
+        .filter(
+          (buildItem: BuildItem): boolean =>
+            isUnitItem(buildItem) && affordable(buildItem)
+        )
+        .map((buildItem: BuildItem) => ({
+          unit: buildItem.item() as unknown as typeof Unit,
+          cost: buildItem.cost().value(),
+          turns: turnsToBuild(buildItem),
+        }))
+    ).forEach(({ unit, need, have, wanted }): void =>
+      addNeed(itemFor(unit), need, have, wanted)
+    );
+  }
 
   // A Caravan and a Diplomat or Spy, only where the ruleset makes them worth it (`lib/Unit/envoys`): Civ1's ruleset
   //  registers neither `TradeRouteLimit` nor `MissionChoice`, so nothing here is asked there.
