@@ -116,13 +116,13 @@ describe('Diplomats', (): void => {
         );
       }
 
-      const dependencies = {
+      const declared = () =>
+          atPeace ? [new Peace(player, rival, new Never(), ruleRegistry)] : [],
+        dependencies = {
           interactionRegistry: {
             entries: () => interactions,
-            getByPlayers: () =>
-              atPeace
-                ? [new Peace(player, rival, new Never(), ruleRegistry)]
-                : [],
+            getByPlayers: declared,
+            getDeclarationsByPlayers: declared,
           },
           playerResearchRegistry,
           ruleRegistry,
