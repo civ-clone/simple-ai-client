@@ -28,7 +28,9 @@ import TransformTerrain from '@civ-clone/base-unit-action-transform-terrain/Tran
 import Unit from '@civ-clone/core-unit/Unit';
 import { Naval } from '@civ-clone/library-unit/Types';
 import canNegotiate from '../Diplomacy/negotiate';
-import coastalPath from './coastalPath';
+import coastalPath, { coastalPathToAny } from './coastalPath';
+import { isFerrying } from './overseas';
+import { mayEnter } from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
 import scoreUnitMove, {
   offersAlliedRepair,
@@ -322,11 +324,44 @@ export const moveUnit = async (
         //  somewhere else: each place is tried once a turn.
         const playerWorld =
             dependencies.playerWorldRegistry.getByPlayer(player),
-          coastal = coastalPath(unit, destination, {
-            known: (tile: Tile): boolean => playerWorld.includes(tile),
-            canEnter: (tile: Tile): boolean =>
-              dependencies.cityRegistry.getByTile(tile)?.player() === player,
-          });
+          known = (tile: Tile): boolean => playerWorld.includes(tile),
+          // Whether there is still something to see from `tile`: the survey is from before the ship moved.
+          showsMore = (tile: Tile): boolean =>
+            tile
+              .getNeighbours()
+              .some((neighbour: Tile): boolean => !known(neighbour)),
+          exploring =
+            !stopAtPathEnd &&
+            !stopIfBlocked &&
+            destination.isWater() &&
+            showsMore(destination) &&
+            !isFerrying(dependencies, memory, unit),
+          toExplore = new Set<Tile>(
+            exploring ? [destination, ...memory.targets.seaTilesToExplore] : []
+          ),
+          // Water another player's ship holds, or the rules close to this one, would stop it on the way, or start a fight.
+          isOpen = (tile: Tile): boolean =>
+            known(tile) &&
+            dependencies.unitRegistry
+              .getByTile(tile)
+              .every((other: Unit): boolean => other.player() === player) &&
+            mayEnter(unit, tile, dependencies.ruleRegistry),
+          // One exploring goes to the nearest coast it can reach with something to see, rather than as near as it can get
+          //  to that one.
+          coastal =
+            (exploring
+              ? coastalPathToAny(
+                  unit,
+                  (tile: Tile): boolean =>
+                    toExplore.has(tile) && showsMore(tile),
+                  { known: isOpen }
+                )
+              : null) ??
+            coastalPath(unit, destination, {
+              known,
+              canEnter: (tile: Tile): boolean =>
+                dependencies.cityRegistry.getByTile(tile)?.player() === player,
+            });
 
         alongCoast.add(destination);
 
