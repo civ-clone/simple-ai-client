@@ -324,18 +324,28 @@ export const moveUnit = async (
         const playerWorld =
             dependencies.playerWorldRegistry.getByPlayer(player),
           known = (tile: Tile): boolean => playerWorld.includes(tile),
+          // Whether there is still something to see from `tile`: the survey is from before the ship moved.
+          showsMore = (tile: Tile): boolean =>
+            tile
+              .getNeighbours()
+              .some((neighbour: Tile): boolean => !known(neighbour)),
           exploring =
             !stopAtPathEnd &&
             !stopIfBlocked &&
             destination.isWater() &&
-            !destination.isCoast() &&
+            showsMore(destination) &&
             !isFerrying(dependencies, memory, unit),
-          // One exploring goes to the nearest coast it has yet to explore, rather than as near as it can get to that sea.
+          toExplore = new Set<Tile>(
+            exploring ? [destination, ...memory.targets.seaTilesToExplore] : []
+          ),
+          // One exploring goes to the nearest coast it can reach with something to see, rather than as near as it can get
+          //  to that one.
           coastal =
             (exploring
               ? coastalPathToAny(
                   unit,
-                  new Set(memory.targets.seaTilesToExplore),
+                  (tile: Tile): boolean =>
+                    toExplore.has(tile) && showsMore(tile),
                   { known }
                 )
               : null) ??

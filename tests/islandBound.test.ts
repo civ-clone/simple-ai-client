@@ -31,7 +31,8 @@ import explorerShipFor from '../lib/City/explorerShip';
 import SeaAmbition from '@civ-clone/base-leader-personality/Rules/Player/SeaAmbition';
 import governmentRules from '@civ-clone/civ1-government/registerRules';
 import islandBound, { looksToSea } from '../lib/Player/islandBound';
-import moveUnit from '../lib/Unit/moveUnit';
+import moveUnit, { MoveOptions } from '../lib/Unit/moveUnit';
+import { overseasStateFor } from '../lib/Unit/overseas';
 import scienceRules from '@civ-clone/civ1-science/registerRules';
 import simpleRLELoader from '@civ-clone/simple-world-generator/tests/lib/simpleRLELoader';
 import transportResearch from '../lib/Science/transportResearch';
@@ -688,9 +689,8 @@ describe('coastalPath (civ-clone/web-renderer#632)', (): void => {
     const { game, player, world } = await setUp(map, 7, 9),
       ship = new Trireme(null, player, world.get(1, 3), game.rules),
       to = (...targets: [number, number][]): Path | null =>
-        coastalPathToAny(
-          ship,
-          new Set(targets.map(([x, y]): Tile => world.get(x, y)))
+        coastalPathToAny(ship, (tile: Tile): boolean =>
+          targets.some(([x, y]): boolean => tile === world.get(x, y))
         ),
       path = to([4, 3], [7, 3], [4, 1])!;
 
@@ -701,43 +701,69 @@ describe('coastalPath (civ-clone/web-renderer#632)', (): void => {
     // Out at sea, or where it is already.
     expect(to([4, 3], [1, 3]) === null).true;
     expect(
-      coastalPathToAny(ship, new Set([world.get(7, 3)]), {
-        known: (tile: Tile): boolean => tile.y() === 3,
-      }) === null
+      coastalPathToAny(
+        ship,
+        (tile: Tile): boolean => tile === world.get(7, 3),
+        {
+          known: (tile: Tile): boolean => tile.y() === 3,
+        }
+      ) === null
     ).true;
   });
 
   // It stood for the rest of the game as near that sea as it could get (civ-clone/web-renderer#2361).
-  it('sends a Trireme that is as near open sea as it can get on along the coast to explore', async (): Promise<void> => {
-    const { dependencies, game, memory, player, world } = await setUp(
-        map,
-        7,
-        9
-      ),
-      near = coastalPath(
-        new Trireme(null, player, world.get(1, 3), game.rules),
-        world.get(4, 3)
-      )!.end(),
-      sail = async (toExplore: [number, number][]): Promise<Tile> => {
-        const ship = new Trireme(
+  describe('sends a Trireme exploring along its coast', (): void => {
+    // A coast down each side, nine tiles long, with open sea between them: no way from one to the other.
+    const coasts = '1G5O1G'.repeat(9),
+      outAtSea: [number, number] = [3, 1],
+      farCoast: [number, number] = [5, 1],
+      homeCoast: [number, number] = [1, 4],
+      // What can't be seen yet from each of them, and from `outAtSea`.
+      unseen: [number, number][] = [
+        [3, 0],
+        [6, 1],
+        [0, 4],
+      ],
+      // Where a Trireme at 1,1 on its way to `to` ends its move, with `toExplore` left on the survey.
+      sail = async (
+        to: [number, number],
+        toExplore: [number, number][],
+        {
+          options = {},
+          seen = [],
+          ferried = false,
+        }: {
+          options?: MoveOptions;
+          seen?: [number, number][];
+          ferried?: boolean;
+        } = {}
+      ): Promise<string> => {
+        const { dependencies, game, memory, player, world } = await setUp(
+            coasts,
+            9,
+            7,
+            [],
+            unseen.filter(
+              ([x, y]): boolean =>
+                !seen.some(([seenX, seenY]) => seenX === x && seenY === y)
+            )
+          ),
+          ship = new Trireme(
             null,
             player,
-            near,
+            world.get(1, 1),
             game.rules,
             game.transports
           ),
-          path = new Path(),
-          step = near
-            .getNeighbours()
-            .find(
-              (tile: Tile): boolean =>
-                !tile.isCoast() && tile.isNeighbourOf(world.get(4, 3))
-            )!;
+          path = new Path();
 
         // With more, it could go out and be back beside land by the end of its turn.
         ship.moves().set(1);
-        path.push(step);
-        path.push(world.get(4, 3));
+
+        for (let x = 2; x <= to[0]; x++) {
+          path.push(world.get(x, 1));
+        }
+
         memory.unitPathData.set(ship, path);
         memory.targets.seaTilesToExplore.splice(
           0,
@@ -745,22 +771,41 @@ describe('coastalPath (civ-clone/web-renderer#632)', (): void => {
           ...toExplore.map(([x, y]): Tile => world.get(x, y))
         );
 
+        if (ferried) {
+          overseasStateFor(memory).ferried.set(ship, dependencies.turn.value());
+        }
+
         await moveUnit(dependencies, player, memory, civ1Knowledge, ship, {
           wander: false,
+          ...options,
         });
 
-        return ship.tile();
+        return at(ship.tile());
       };
 
-    expect(at(await sail([[4, 3]]))).equal(at(near));
+    it('when the nearest sea to explore is out of its reach', async (): Promise<void> => {
+      expect(await sail(outAtSea, [homeCoast])).equal('1,2');
+    });
 
-    const reached = await sail([
-      [4, 3],
-      [7, 3],
-    ]);
+    it('when the nearest is by a coast it has no way to', async (): Promise<void> => {
+      expect(await sail(farCoast, [homeCoast])).equal('1,2');
+    });
 
-    expect(at(reached)).not.equal(at(near));
-    expect(reached.isCoast()).true;
+    it('but not to a place with nothing left to see since the survey', async (): Promise<void> => {
+      expect(await sail(farCoast, [homeCoast], { seen: [[0, 4]] })).equal(
+        '1,1'
+      );
+    });
+
+    it('but not one that ferries, or whose caller decides what it does next', async (): Promise<void> => {
+      expect(await sail(farCoast, [homeCoast], { ferried: true })).equal('1,1');
+      expect(
+        await sail(farCoast, [homeCoast], { options: { stopAtPathEnd: true } })
+      ).equal('1,1');
+      expect(
+        await sail(farCoast, [homeCoast], { options: { stopIfBlocked: true } })
+      ).equal('1,1');
+    });
   });
 
   it('crosses only water its player knows', async (): Promise<void> => {

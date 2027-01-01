@@ -13,7 +13,7 @@ export declare const coastalPath: (
 ) => Path | null;
 export declare const coastalPathToAny: (
   unit: Unit,
-  targets: ReadonlySet<Tile>,
+  isTarget: (tile: Tile) => boolean,
   { known, limit }?: CoastalPathOptions
 ) => Path | null;
 export default coastalPath;
