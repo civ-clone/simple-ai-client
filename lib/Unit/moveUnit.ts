@@ -28,7 +28,8 @@ import TransformTerrain from '@civ-clone/base-unit-action-transform-terrain/Tran
 import Unit from '@civ-clone/core-unit/Unit';
 import { Naval } from '@civ-clone/library-unit/Types';
 import canNegotiate from '../Diplomacy/negotiate';
-import coastalPath from './coastalPath';
+import coastalPath, { coastalPathToAny } from './coastalPath';
+import { isFerrying } from './overseas';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
 import scoreUnitMove, {
   offersAlliedRepair,
@@ -322,11 +323,27 @@ export const moveUnit = async (
         //  somewhere else: each place is tried once a turn.
         const playerWorld =
             dependencies.playerWorldRegistry.getByPlayer(player),
-          coastal = coastalPath(unit, destination, {
-            known: (tile: Tile): boolean => playerWorld.includes(tile),
-            canEnter: (tile: Tile): boolean =>
-              dependencies.cityRegistry.getByTile(tile)?.player() === player,
-          });
+          known = (tile: Tile): boolean => playerWorld.includes(tile),
+          exploring =
+            !stopAtPathEnd &&
+            !stopIfBlocked &&
+            destination.isWater() &&
+            !destination.isCoast() &&
+            !isFerrying(dependencies, memory, unit),
+          // One exploring goes to the nearest coast it has yet to explore, rather than as near as it can get to that sea.
+          coastal =
+            (exploring
+              ? coastalPathToAny(
+                  unit,
+                  new Set(memory.targets.seaTilesToExplore),
+                  { known }
+                )
+              : null) ??
+            coastalPath(unit, destination, {
+              known,
+              canEnter: (tile: Tile): boolean =>
+                dependencies.cityRegistry.getByTile(tile)?.player() === player,
+            });
 
         alongCoast.add(destination);
 

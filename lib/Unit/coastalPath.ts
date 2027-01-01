@@ -89,4 +89,50 @@ export const coastalPath = (
   return nearest === start ? null : pathTo(nearest);
 };
 
+// The shortest way from `unit`'s tile over coastal water to any of `targets`, or `null` if it reaches none of them: for a
+//  ship that stays near the coast, sent to explore. The nearest water to explore is mostly out at sea, where it can't
+//  go, so a ship as near that as it could get stayed there for the rest of the game, with coast left to explore
+//  (civ-clone/web-renderer#2361).
+export const coastalPathToAny = (
+  unit: Unit,
+  targets: ReadonlySet<Tile>,
+  { known = (): boolean => true, limit = 2000 }: CoastalPathOptions = {}
+): Path | null => {
+  const start = unit.tile(),
+    parents = new Map<Tile, Tile | null>([[start, null]]),
+    queue: Tile[] = [start];
+
+  for (let i = 0; i < queue.length && i < limit; i++) {
+    const tile = queue[i];
+
+    if (tile !== start && targets.has(tile)) {
+      const steps: Tile[] = [],
+        path = new Path();
+
+      for (let step = tile; step !== start; step = parents.get(step)!) {
+        steps.unshift(step);
+      }
+
+      steps.forEach((step: Tile): void => {
+        path.push(step);
+      });
+
+      return path;
+    }
+
+    tile.getNeighbours().forEach((neighbour: Tile): void => {
+      if (
+        !parents.has(neighbour) &&
+        isCoastalWater(neighbour) &&
+        known(neighbour)
+      ) {
+        parents.set(neighbour, tile);
+        queue.push(neighbour);
+      }
+    });
+  }
+
+  return null;
+};
+
 export default coastalPath;

@@ -22,7 +22,7 @@ import cityImprovementRules from '@civ-clone/civ1-city-improvement/registerRules
 import cityRules from '@civ-clone/civ1-city/registerRules';
 import civ1Knowledge from '../lib/Civ1/knowledge';
 import Path from '@civ-clone/core-world-path/Path';
-import coastalPath from '../lib/Unit/coastalPath';
+import coastalPath, { coastalPathToAny } from '../lib/Unit/coastalPath';
 import { createDependencies } from '@civ-clone/base-strategy-ai/lib/Dependencies';
 import { dependenciesFor } from '../registerStrategies';
 import { expect } from 'chai';
@@ -577,6 +577,9 @@ describe('explorerShipFor, bound to an island (civ-clone/web-renderer#632)', ():
   });
 });
 
+// A tile as text: chai prints a whole world for two tiles that differ, and runs out of memory.
+const at = (tile: Tile): string => `${tile.x()},${tile.y()}`;
+
 describe('coastalPath (civ-clone/web-renderer#632)', (): void => {
   // Land along the top and down both sides, open sea in the middle: `x` marks water beside no land.
   //  GGGGGGGGG
@@ -679,6 +682,85 @@ describe('coastalPath (civ-clone/web-renderer#632)', (): void => {
         canEnter: (tile: Tile): boolean => tile === port,
       })!.entries()
     ).deep.equal([port]);
+  });
+
+  it('finds the nearest of several places along the coast, and none of those out at sea', async (): Promise<void> => {
+    const { game, player, world } = await setUp(map, 7, 9),
+      ship = new Trireme(null, player, world.get(1, 3), game.rules),
+      to = (...targets: [number, number][]): Path | null =>
+        coastalPathToAny(
+          ship,
+          new Set(targets.map(([x, y]): Tile => world.get(x, y)))
+        ),
+      path = to([4, 3], [7, 3], [4, 1])!;
+
+    expect(at(path.end())).equal('4,1');
+    path.entries().forEach((tile: Tile): void => {
+      expect(tile.isWater() && tile.isCoast()).true;
+    });
+    // Out at sea, or where it is already.
+    expect(to([4, 3], [1, 3]) === null).true;
+    expect(
+      coastalPathToAny(ship, new Set([world.get(7, 3)]), {
+        known: (tile: Tile): boolean => tile.y() === 3,
+      }) === null
+    ).true;
+  });
+
+  // It stood for the rest of the game as near that sea as it could get (civ-clone/web-renderer#2361).
+  it('sends a Trireme that is as near open sea as it can get on along the coast to explore', async (): Promise<void> => {
+    const { dependencies, game, memory, player, world } = await setUp(
+        map,
+        7,
+        9
+      ),
+      near = coastalPath(
+        new Trireme(null, player, world.get(1, 3), game.rules),
+        world.get(4, 3)
+      )!.end(),
+      sail = async (toExplore: [number, number][]): Promise<Tile> => {
+        const ship = new Trireme(
+            null,
+            player,
+            near,
+            game.rules,
+            game.transports
+          ),
+          path = new Path(),
+          step = near
+            .getNeighbours()
+            .find(
+              (tile: Tile): boolean =>
+                !tile.isCoast() && tile.isNeighbourOf(world.get(4, 3))
+            )!;
+
+        // With more, it could go out and be back beside land by the end of its turn.
+        ship.moves().set(1);
+        path.push(step);
+        path.push(world.get(4, 3));
+        memory.unitPathData.set(ship, path);
+        memory.targets.seaTilesToExplore.splice(
+          0,
+          Infinity,
+          ...toExplore.map(([x, y]): Tile => world.get(x, y))
+        );
+
+        await moveUnit(dependencies, player, memory, civ1Knowledge, ship, {
+          wander: false,
+        });
+
+        return ship.tile();
+      };
+
+    expect(at(await sail([[4, 3]]))).equal(at(near));
+
+    const reached = await sail([
+      [4, 3],
+      [7, 3],
+    ]);
+
+    expect(at(reached)).not.equal(at(near));
+    expect(reached.isCoast()).true;
   });
 
   it('crosses only water its player knows', async (): Promise<void> => {

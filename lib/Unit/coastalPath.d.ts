@@ -11,4 +11,9 @@ export declare const coastalPath: (
   to: Tile,
   { known, canEnter, limit }?: CoastalPathOptions
 ) => Path | null;
+export declare const coastalPathToAny: (
+  unit: Unit,
+  targets: ReadonlySet<Tile>,
+  { known, limit }?: CoastalPathOptions
+) => Path | null;
 export default coastalPath;
