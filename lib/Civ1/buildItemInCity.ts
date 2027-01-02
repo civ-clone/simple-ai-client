@@ -86,6 +86,7 @@ import {
 } from '../Unit/airWar';
 import BuildPriority from '@civ-clone/core-city-build/Rules/BuildPriority';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
+import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import { changeLosesShields, hasChangeRules } from '../City/productionChange';
 import { isCapitalization } from '@civ-clone/base-city-improvement-capitalization/lib/capitalizationRules';
 import { threatened } from './defence';
@@ -417,6 +418,12 @@ const ruleRegistryScore = (
 
 // Improvements only worth building on purpose: the fallback leaves them until last.
 const onPurposeOnly: (typeof Barracks)[] = [Barracks, CityWalls];
+
+// Whether an item is something a city has, trains or adds to a ship, rather than an undertaking of its player's.
+const isForACity = (buildItem: BuildItem): boolean =>
+  [CityImprovement, Part, Unit].some((Type) =>
+    Object.prototype.isPrototypeOf.call(Type, buildItem.item())
+  );
 
 // The order `buildItemInCity` falls back on, when a city needs nothing it can finish soon: improvements worth having,
 //  then Capitalization (a ruleset's item that turns shields into gold, never finished), then units it can support, then
@@ -1118,13 +1125,17 @@ export const buildItemInCity = (
     return;
   }
 
-  // Nothing it needs that it can finish soon, so the cheapest thing worth having once it can (`fallbackRank`).
-  const [cheapest] = [...availableFiltered].sort(
-    (a: BuildItem, b: BuildItem): number =>
-      fallbackRank(a, affordable(a)) - fallbackRank(b, affordable(b)) ||
-      a.cost().value() - b.cost().value() ||
-      byName(a, b)
-  );
+  // Nothing it needs that it can finish soon, so the cheapest thing worth having once it can (`fallbackRank`). Not what
+  //  isn't for the city at all, which only one of its player's may be at work on (Civilization IV's projects): the best
+  //  city would be kept from it for as long as this one took.
+  const [cheapest] = availableFiltered
+    .filter(isForACity)
+    .sort(
+      (a: BuildItem, b: BuildItem): number =>
+        fallbackRank(a, affordable(a)) - fallbackRank(b, affordable(b)) ||
+        a.cost().value() - b.cost().value() ||
+        byName(a, b)
+    );
 
   if (cheapest) {
     cityBuild.build(cheapest.item());

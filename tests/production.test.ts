@@ -49,7 +49,8 @@ import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
 import { Fortified } from '@civ-clone/civ1-unit/UnitImprovements';
 import { Game } from '@civ-clone/core-game/Game';
 import Government from '@civ-clone/core-government/Government';
-import { IBuildable } from '@civ-clone/core-city-build/Buildable';
+import { Buildable, IBuildable } from '@civ-clone/core-city-build/Buildable';
+import { buildCosts } from '@civ-clone/core-city-build/Rules/BuildCost';
 import Leader from '@civ-clone/core-civilization/Leader';
 import Player from '@civ-clone/core-player/Player';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
@@ -1178,6 +1179,40 @@ describe('buildItemInCity', (): void => {
       setup.city.yields = () => [new Production(3), new Food(4), new Gold(2)];
 
       expect(setup.choose()).equal(Temple);
+    });
+
+    it('should leave what its player undertakes, and no city has, to whatever asks for it', async (): Promise<void> => {
+      class Undertaking extends Buildable {
+        static build() {
+          return new this();
+        }
+      }
+
+      const setup = await starving(),
+        wantIt = (score: number) =>
+          new BuildPriority(
+            new Criterion(
+              (cityBuild: unknown, item: unknown): boolean =>
+                item === Undertaking
+            ),
+            new Effect((): number => score)
+          );
+
+      setup.city.yields = () => [new Production(0), new Food(4), new Gold(2)];
+      setup.game.availableCityBuildItems.register(Undertaking as any);
+      // Cheaper than all else, in a city that will never finish anything.
+      setup.game.rules.register(
+        ...buildCosts([[Undertaking as any, 1]], 'test:cost')
+      );
+
+      expect(setup.choose()).equal(Temple);
+
+      // But not where it's wanted, and can be done.
+      setup.city.yields = () => [new Production(3), new Food(4), new Gold(2)];
+      setup.game.cityBuilds.getByCity(setup.city).cancel();
+      setup.game.rules.register(wantIt(100));
+
+      expect(setup.choose()).equal(Undertaking);
     });
 
     it('should never build a Wonder its ruleset scores below nothing for the city (civ-clone/web-renderer#1124)', async (): Promise<void> => {
