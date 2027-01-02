@@ -193,11 +193,13 @@ const setUp = ({
           city.index === 0 ? [Object.create(Palace.prototype)] : [],
       } as any,
       playerGovernmentRegistry: {
-        getByPlayer: () => ({
-          current: () => government,
-          is: (...governments: (typeof Government)[]): boolean =>
-            governments.some((Type) => government instanceof Type),
-        }),
+        getBy: () => [
+          {
+            current: () => government,
+            is: (...governments: (typeof Government)[]): boolean =>
+              governments.some((Type) => government instanceof Type),
+          },
+        ],
       } as any,
       playerTradeRatesRegistry: {
         getByPlayer: () => ({ get: () => ({ value: () => research }) }),

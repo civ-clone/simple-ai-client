@@ -16,13 +16,16 @@ export const governmentOf = (
   dependencies: Dependencies,
   player: Player
 ): typeof Government | null => {
-  try {
-    return currentGovernment(
-      dependencies.playerGovernmentRegistry.getByPlayer(player)
-    );
-  } catch (e) {
-    return null;
-  }
+  // Asked of every city many times a turn, so not by way of `getByPlayer`, which throws where there's none: that costs far
+  //  more than the answer, and a rule set without governments (Civ IV's) never has one.
+  const [playerGovernment] = dependencies.playerGovernmentRegistry.getBy(
+    'player',
+    player
+  );
+
+  return playerGovernment === undefined
+    ? null
+    : currentGovernment(playerGovernment);
 };
 
 // Whether `GovernmentType` is one of `types`: never with none, as a player has under a rule set without governments.

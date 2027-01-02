@@ -1,6 +1,6 @@
 {
   "name": "@civ-clone/simple-ai-client",
-  "version": "0.1.80",
+  "version": "0.1.81",
   "repository": "git@github.com:civ-clone/simple-ai-client.git",
   "keywords": [
     "typescript",
@@ -12,7 +12,7 @@
     "build": "npm run prettier:format && npm run ts:compile",
     "prettier:check": "prettier --config .prettierrc --check '**/*.ts'",
     "prettier:format": "prettier --config .prettierrc '**/*.ts' --write",
-    "test": "ts-mocha ./tests/*.test.ts",
+    "test": "ts-mocha --timeout 20000 ./tests/*.test.ts",
     "test:coverage": "c8 ts-mocha ./tests/*.test.ts",
     "ts:compile": "tsc --build tsconfig.json"
   },

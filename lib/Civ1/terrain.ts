@@ -521,15 +521,9 @@ const railroadGain = (
   player: Player,
   tile: Tile
 ): Gain => {
-  let government: PlayerGovernment | null = null;
-
-  try {
-    government = dependencies.playerGovernmentRegistry.getByPlayer(player);
-  } catch (e) {
-    government = null;
-  }
-
-  const tileYields = tile.yields(player),
+  const government: PlayerGovernment | null =
+      dependencies.playerGovernmentRegistry.getBy('player', player)[0] ?? null,
+    tileYields = tile.yields(player),
     polluted = isPolluted(dependencies, tile),
     gainOfType = (YieldType: typeof Yield): number => {
       const ofType = tileYields.filter(
