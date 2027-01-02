@@ -113,11 +113,13 @@ const setUp = ({
         getByCity: () => ({ size: () => size }),
       } as any,
       playerGovernmentRegistry: {
-        getByPlayer: () => ({
-          current: () => government,
-          is: (...governments: (typeof Government)[]): boolean =>
-            governments.some((Type) => government instanceof Type),
-        }),
+        getBy: () => [
+          {
+            current: () => government,
+            is: (...governments: (typeof Government)[]): boolean =>
+              governments.some((Type) => government instanceof Type),
+          },
+        ],
       } as any,
       unitRegistry: {
         getByCity: () =>
@@ -136,9 +138,7 @@ describe('a rule set with no governments (Civ IV’s)', (): void => {
   const ungoverned = () => {
     const setup = setUp({ units: 4 });
 
-    setup.dependencies.playerGovernmentRegistry.getByPlayer = () => {
-      throw new Error('no government');
-    };
+    setup.dependencies.playerGovernmentRegistry.getBy = () => [];
 
     return setup;
   };
