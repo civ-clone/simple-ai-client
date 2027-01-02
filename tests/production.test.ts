@@ -1198,16 +1198,17 @@ describe('buildItemInCity', (): void => {
             new Effect((): number => score)
           );
 
-      setup.city.yields = () => [new Production(3), new Food(4), new Gold(2)];
+      setup.city.yields = () => [new Production(0), new Food(4), new Gold(2)];
       setup.game.availableCityBuildItems.register(Undertaking as any);
-      // Cheaper than all else.
+      // Cheaper than all else, in a city that will never finish anything.
       setup.game.rules.register(
         ...buildCosts([[Undertaking as any, 1]], 'test:cost')
       );
 
       expect(setup.choose()).equal(Temple);
 
-      // But not where it's wanted.
+      // But not where it's wanted, and can be done.
+      setup.city.yields = () => [new Production(3), new Food(4), new Gold(2)];
       setup.game.cityBuilds.getByCity(setup.city).cancel();
       setup.game.rules.register(wantIt(100));
 
