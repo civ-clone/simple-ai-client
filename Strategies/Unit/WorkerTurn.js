@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.WorkerTurn = void 0;
+const CitySite_1 = require("@civ-clone/base-strategy-ai/Rules/CitySite");
 // Generic: a worker's turn: found a city, irrigate, mine or build a road where it stands, or else take a city site to
 //  head for, then move. With no site to head for and no step worth taking, it joins one of the player's cities, or
 //  waits in one (`lib/Unit/idleWorker`), rather than step back and forth at random (civ-clone/web-renderer#230,
@@ -26,7 +27,7 @@ class WorkerTurn extends AIStrategy_1.default {
             (value.hasTrait(FoundsCities_1.default) || value.hasTrait(Terraforms_1.default)));
     }
     async attempt(action) {
-        var _a, _b;
+        var _a, _b, _c;
         const player = action.player(), unit = action.value(), memory = this.memoryFor(player), { actions, target, tile } = (0, unitTurnContextFor_1.default)(this.dependencies(), action), { buildIrrigation, buildMine, buildRoad, foundCity } = actions;
         // One that founds no cities has nothing to do with sites for them: it works the land whether or not `TerrainWork`
         //  left it to go to one, and otherwise joins a city or waits in one.
@@ -87,6 +88,15 @@ class WorkerTurn extends AIStrategy_1.default {
             }
             await (0, idleWorker_1.default)(this.dependencies(), player, memory, this.knowledge(), unit, actions);
             return true;
+        }
+        // Settlers with moves to spare once they reach their site found their city there, rather than stepping off it again.
+        if ((0, CitySite_1.judgesCitySites)(this.dependencies().ruleRegistry) &&
+            ((_c = memory.unitPathData.get(unit)) === null || _c === void 0 ? void 0 : _c.end()) === memory.unitTargetData.get(unit)) {
+            const from = unit.tile();
+            await (0, moveUnit_1.default)(this.dependencies(), player, memory, this.knowledge(), unit, { stopAtPathEnd: true });
+            if (unit.destroyed() || !unit.active() || unit.tile() !== from) {
+                return true;
+            }
         }
         await (0, moveUnit_1.default)(this.dependencies(), player, memory, this.knowledge(), unit);
         return true;

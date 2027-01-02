@@ -1,3 +1,6 @@
+import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
+import Terraforms from '@civ-clone/base-unit-trait-terraforms/Terraforms';
+import { hasTrait } from '@civ-clone/core-unit/traits';
 // Generic: the ship a city should build to explore the sea with, if any (civ-clone/web-renderer#208). A player with
 //  more than one city keeps one ship at a time for this, built in a city that has its defenders and is on a sea, not a
 //  lake, that leads to water it hasn't explored. Transports and their escorts are another matter.
@@ -26,8 +29,10 @@ import { product } from '@civ-clone/base-leader-personality/lib/combine';
 const byName = (a: BuildItem, b: BuildItem): number =>
   a.item().name < b.item().name ? -1 : a.item().name > b.item().name ? 1 : 0;
 
-const isShip = (item: object): boolean =>
-  Object.prototype.isPrototypeOf.call(Naval, item);
+// Not a boat that works the sea (Civ IV's Work Boat `Terraforms`), which has something better to do.
+const isShip = (item: object, ruleRegistry: RuleRegistry): boolean =>
+  Object.prototype.isPrototypeOf.call(Naval, item) &&
+  !hasTrait(item as typeof Unit, Terraforms, ruleRegistry);
 
 // The water tiles joined to `city`'s by water, found one at a time: from the map itself, or, with `known`, only those
 //  tiles. Stops as soon as `enough` returns `true`, or after `limit` tiles.
@@ -107,7 +112,9 @@ export const explorerShipFor = (
   const [ship] = dependencies.cityBuildRegistry
     .getByCity(city)
     .available()
-    .filter((buildItem: BuildItem): boolean => isShip(buildItem.item()))
+    .filter((buildItem: BuildItem): boolean =>
+      isShip(buildItem.item(), dependencies.ruleRegistry)
+    )
     .sort(
       (a: BuildItem, b: BuildItem): number =>
         a.cost().value() - b.cost().value() || byName(a, b)
@@ -123,7 +130,8 @@ export const explorerShipFor = (
       .getByPlayer(player)
       .some(
         (unit: Unit): boolean =>
-          isA(unit, Naval) && !isFerrying(dependencies, memory, unit)
+          isShip(unit.constructor, dependencies.ruleRegistry) &&
+          !isFerrying(dependencies, memory, unit)
       ) ||
     dependencies.cityRegistry
       .getByPlayer(player)
@@ -132,7 +140,10 @@ export const explorerShipFor = (
           .getByCity(other)
           .building();
 
-        return building !== null && isShip(building.item());
+        return (
+          building !== null &&
+          isShip(building.item(), dependencies.ruleRegistry)
+        );
       }) ||
     wantsUnit(dependencies, knowledge, city) ||
     netShields(city) - knowledge.unitSupport(dependencies, city) <= 0 ||

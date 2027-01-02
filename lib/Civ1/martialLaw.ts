@@ -11,7 +11,11 @@ import {
 import { Attack } from '@civ-clone/core-unit/Yields';
 import { MartialLawPolicyWithPerUnit } from '../City/defence';
 import baseYieldOf from '../Unit/unitType';
-import { cityGovernmentTerm } from '../Government/terms';
+import {
+  cityGovernmentTerm,
+  governmentOf,
+  isGovernment,
+} from '../Government/terms';
 
 export const civ1MartialLawPolicy: MartialLawPolicyWithPerUnit = {
   limit: (dependencies, city) => {
@@ -21,9 +25,10 @@ export const civ1MartialLawPolicy: MartialLawPolicyWithPerUnit = {
       return terms.maximumUnits;
     }
 
-    return dependencies.playerGovernmentRegistry
-      .getByPlayer(city.player())
-      .is(...martialLawGovernments)
+    return isGovernment(
+      governmentOf(dependencies, city.player()),
+      ...martialLawGovernments
+    )
       ? martialLawUnitLimit
       : 0;
   },

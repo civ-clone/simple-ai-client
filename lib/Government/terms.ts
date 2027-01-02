@@ -25,6 +25,18 @@ export const governmentOf = (
   }
 };
 
+// Whether `GovernmentType` is one of `types`: never with none, as a player has under a rule set without governments.
+export const isGovernment = (
+  GovernmentType: typeof Government | null,
+  ...types: (typeof Government)[]
+): boolean =>
+  GovernmentType !== null &&
+  types.some(
+    (type) =>
+      GovernmentType === type ||
+      Object.prototype.isPrototypeOf.call(type, GovernmentType)
+  );
+
 // The term `key` of the government `player` has now, or `undefined`.
 export const playerGovernmentTerm = <K extends keyof Terms>(
   dependencies: Dependencies,

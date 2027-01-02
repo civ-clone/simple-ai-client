@@ -1,3 +1,6 @@
+import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
+import { isAttackerBy } from '@civ-clone/base-strategy-ai/Rules/Attacker';
+import { unitWorth } from '@civ-clone/base-strategy-ai/Rules/UnitWorth';
 // Civ1: what a city builds next: a defender while it has fewer than it wants or martial law could use another unit,
 //  and otherwise what it needs most of one ranking (civ-clone/web-renderer#378): explorers while there's land to
 //  explore that they could reach from the city, Settlers while they'd have a city site or a terrain job to go to,
@@ -11,6 +14,7 @@
 //  to attack (civ-clone/web-renderer#424). Apart from a missing defender, explorers and Settlers, no unit is started
 //  that would leave the city no shields to spare once it has to support it (civ-clone/web-renderer#229).
 import { settlersFirst } from '@civ-clone/base-strategy-ai/Rules/SettlersFirst';
+import { explorersWanted } from '@civ-clone/base-strategy-ai/Rules/ExplorersWanted';
 import UnitsWanted, {
   unitsWanted,
 } from '@civ-clone/base-strategy-ai/Rules/UnitsWanted';
@@ -183,8 +187,14 @@ export const defaultProductionPolicy: ProductionPolicy = {
 };
 
 // A unit built to attack rather than defend.
-export const isAttacker = (unit: Unit): boolean =>
-  isA(unit, Land) && unit.attack().value() > unit.defence().value();
+export const isAttacker = (unit: Unit, ruleRegistry: RuleRegistry): boolean =>
+  isA(unit, Land) &&
+  isAttackerBy(
+    ruleRegistry,
+    unit.constructor as typeof Unit,
+    unit.attack().value(),
+    unit.defence().value()
+  );
 
 // A land unit that can fight and is out of the player's cities: exploring, or on its way to a target. Not a worker (one
 //  that `Terraforms`).
@@ -266,8 +276,12 @@ const isLandUnitType = (item: object): boolean =>
 // A unit type built to attack rather than defend, as `isAttacker` judges a unit.
 const isAttackerType = (dependencies: Dependencies, item: object): boolean =>
   isLandUnitType(item) &&
-  baseYieldOf(dependencies, item, Attack) >
-    baseYieldOf(dependencies, item, Defence);
+  isAttackerBy(
+    dependencies.ruleRegistry,
+    item as typeof Unit,
+    baseYieldOf(dependencies, item, Attack),
+    baseYieldOf(dependencies, item, Defence)
+  );
 
 // A unit type that can explore: a land unit that can fight, not a worker (one that `Terraforms`).
 const isExplorerType = (dependencies: Dependencies, item: object): boolean =>
@@ -301,8 +315,8 @@ const unitsAndOrders = (
     }).length;
 
 // The unit among `buildItems` to build for its `YieldType` (`Attack` for an attacker, `Defence` for a defender), its
-//  cost weighed against its strength (civ-clone/web-renderer#212): of the units `city` can finish within the policy's
-//  `buildTurns.unit`, the most `YieldType` per shield, then the most `YieldType`, then the cheapest. When it can finish
+//  cost weighed against its strength (civ-clone/web-renderer#212), or what the rule set makes of it (`UnitWorth`): of the
+//  units `city` can finish within the policy's `buildTurns.unit`, the most `YieldType` per shield, then the most `YieldType`, then the cheapest. When it can finish
 //  none of them that soon, the one it can finish soonest, then the cheapest, if `orSoonest`; otherwise none. Units with
 //  no `YieldType` aren't considered. Obsolete units are never among `buildItems`: the ruleset doesn't offer them.
 export const chooseUnit = (
@@ -318,7 +332,13 @@ export const chooseUnit = (
       .map((buildItem: BuildItem) => ({
         UnitType: buildItem.item() as unknown as typeof Unit,
         cost: buildItem.cost().value(),
-        strength: baseYieldOf(dependencies, buildItem.item(), YieldType),
+        strength: unitWorth(
+          dependencies.ruleRegistry,
+          city,
+          buildItem.item() as unknown as typeof Unit,
+          YieldType,
+          baseYieldOf(dependencies, buildItem.item(), YieldType)
+        ),
         turns: turnsToBuild(buildItem),
       }))
       .filter(({ strength }): boolean => strength > 0),
@@ -685,6 +705,7 @@ export const buildItemInCity = (
       ),
       Math.min(
         policy.maxExplorers,
+        explorersWanted(dependencies.ruleRegistry, player) ?? Infinity,
         policy.explorers + policy.explorersPerCity * cities
       ),
       // Exploring is for every leader, not only those who favour fighting units: weighing explorers by the leader cost
@@ -783,7 +804,7 @@ export const buildItemInCity = (
       unitsAndOrders(
         dependencies,
         player,
-        isAttacker,
+        (unit: Unit): boolean => isAttacker(unit, dependencies.ruleRegistry),
         (item: object): boolean => isAttackerType(dependencies, item)
       ),
       policy.attackersPerCity *

@@ -1,3 +1,4 @@
+import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import BuildItem from '@civ-clone/core-city-build/BuildItem';
 import City from '@civ-clone/core-city/City';
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
@@ -34,7 +35,10 @@ export interface ProductionPolicy {
   };
 }
 export declare const defaultProductionPolicy: ProductionPolicy;
-export declare const isAttacker: (unit: Unit) => boolean;
+export declare const isAttacker: (
+  unit: Unit,
+  ruleRegistry: RuleRegistry
+) => boolean;
 export declare const isFoundingSettlers: (
   dependencies: Dependencies,
   player: Player,

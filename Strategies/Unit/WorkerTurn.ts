@@ -1,3 +1,4 @@
+import { judgesCitySites } from '@civ-clone/base-strategy-ai/Rules/CitySite';
 // Generic: a worker's turn: found a city, irrigate, mine or build a road where it stands, or else take a city site to
 //  head for, then move. With no site to head for and no step worth taking, it joins one of the player's cities, or
 //  waits in one (`lib/Unit/idleWorker`), rather than step back and forth at random (civ-clone/web-renderer#230,
@@ -205,6 +206,27 @@ export class WorkerTurn extends AIStrategy {
       );
 
       return true;
+    }
+
+    // Settlers with moves to spare once they reach their site found their city there, rather than stepping off it again.
+    if (
+      judgesCitySites(this.dependencies().ruleRegistry) &&
+      memory.unitPathData.get(unit)?.end() === memory.unitTargetData.get(unit)
+    ) {
+      const from = unit.tile();
+
+      await moveUnit(
+        this.dependencies(),
+        player,
+        memory,
+        this.knowledge(),
+        unit,
+        { stopAtPathEnd: true }
+      );
+
+      if (unit.destroyed() || !unit.active() || unit.tile() !== from) {
+        return true;
+      }
     }
 
     await moveUnit(this.dependencies(), player, memory, this.knowledge(), unit);
