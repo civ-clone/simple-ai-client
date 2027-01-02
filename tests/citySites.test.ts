@@ -9,8 +9,8 @@ import { Despotism } from '@civ-clone/civ1-government/Governments';
 import Effect from '@civ-clone/core-rule/Effect';
 import Player from '@civ-clone/core-player/Player';
 import { Road } from '@civ-clone/civ1-world/TileImprovements';
-import { Roman } from '@civ-clone/civ1-civilization/Civilizations';
-import { Settlers } from '@civ-clone/civ1-unit/Units';
+import { English, Roman } from '@civ-clone/civ1-civilization/Civilizations';
+import { Settlers, Warrior } from '@civ-clone/civ1-unit/Units';
 import LandCare from '@civ-clone/base-leader-personality/Rules/Player/LandCare';
 import TerrainWorkersWanted from '@civ-clone/base-strategy-ai/Rules/TerrainWorkersWanted';
 import { Movement } from '@civ-clone/core-unit/Yields';
@@ -157,6 +157,31 @@ describe('city sites a rule set judges (CitySite)', (): void => {
 
       expect(await founded(setup, 2, 2, turns)).deep.equal([`${x},2`]);
     }
+  });
+
+  it('should give up for the turn with the only way there taken, however far they could go', async (): Promise<void> => {
+    // A strip of land a tile wide.
+    const setup = await setUp(
+        { '6,2': roomy(9) },
+        '12O'.repeat(2) + '12G' + '12O'.repeat(2)
+      ),
+      { game, world } = setup,
+      rival = new Player(game.rules);
+
+    rival.setCivilization(new English());
+    game.players.register(rival);
+    game.units.register(new Warrior(null, rival, world.get(4, 2), game.rules));
+    game.rules.register(
+      new Yield(
+        new Criterion(
+          (unit: Unit, unitYield): boolean =>
+            unit instanceof Settlers && unitYield instanceof Movement
+        ),
+        new Effect((unit: Unit, unitYield): void => unitYield.add(5))
+      )
+    );
+
+    expect(await founded(setup, 2, 2, 3)).deep.equal([]);
   });
 
   it('should take a crowded site only with no other to reach', async (): Promise<void> => {

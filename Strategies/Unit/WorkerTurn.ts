@@ -221,7 +221,7 @@ export class WorkerTurn extends AIStrategy {
         memory,
         this.knowledge(),
         unit,
-        { stopAtPathEnd: true }
+        { stopAtPathEnd: true, stopIfBlocked: true }
       );
 
       if (unit.destroyed() || !unit.active() || unit.tile() !== from) {

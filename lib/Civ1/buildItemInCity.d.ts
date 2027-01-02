@@ -1,10 +1,10 @@
-import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import BuildItem from '@civ-clone/core-city-build/BuildItem';
 import City from '@civ-clone/core-city/City';
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
 import Knowledge from '@civ-clone/base-strategy-ai/lib/Knowledge';
 import Player from '@civ-clone/core-player/Player';
 import { TargetBoard } from '@civ-clone/base-strategy-ai/lib/Memory';
+import isAttacker from '../Unit/isAttacker';
 import Unit from '@civ-clone/core-unit/Unit';
 import Yield from '@civ-clone/core-yield/Yield';
 import { RankedBuildItem } from '@civ-clone/core-city-build/lib/rankBuildItems';
@@ -35,10 +35,7 @@ export interface ProductionPolicy {
   };
 }
 export declare const defaultProductionPolicy: ProductionPolicy;
-export declare const isAttacker: (
-  unit: Unit,
-  ruleRegistry: RuleRegistry
-) => boolean;
+export { isAttacker };
 export declare const isFoundingSettlers: (
   dependencies: Dependencies,
   player: Player,

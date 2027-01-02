@@ -1,8 +1,13 @@
 import { Horseman, Trireme, Warrior } from '@civ-clone/civ1-unit/Units';
-import takesTheField, { mayInvade } from '../lib/Unit/takesTheField';
+import takesTheField, {
+  mayExplore,
+  mayInvade,
+} from '../lib/Unit/takesTheField';
 import BasePathFinder from '@civ-clone/simple-world-path/BasePathFinder';
+import Attacker from '@civ-clone/base-strategy-ai/Rules/Attacker';
 import City from '@civ-clone/core-city/City';
 import { Despotism } from '@civ-clone/civ1-government/Governments';
+import Criterion from '@civ-clone/core-rule/Criterion';
 import Effect from '@civ-clone/core-rule/Effect';
 import Player from '@civ-clone/core-player/Player';
 import MilitaryStrength from '@civ-clone/core-power/Rules/MilitaryStrength';
@@ -206,6 +211,36 @@ describe("a weary leader's attackers (civ-clone/web-renderer#2361)", (): void =>
     expect(
       mayInvade(many.dependencies, many.addUnit(Horseman, 3, 2, many.city))
     ).true;
+  });
+
+  it('counts as attackers those the rule set says are, however they defend', async (): Promise<void> => {
+    const { addUnit, city, dependencies, game } = await setUp(
+        1,
+        '4G2O3G1O'.repeat(5),
+        10
+      ),
+      warrior = addUnit(Warrior, 3, 2, city),
+      horseman = addUnit(Horseman, 3, 2, city);
+
+    // One may be out, and a Horseman is.
+    addUnit(Horseman, 0, 1, city);
+    expect(mayExplore(dependencies, warrior)).true;
+    expect(mayExplore(dependencies, horseman)).false;
+
+    game.rules.register(
+      new Attacker(
+        new Criterion((UnitType: typeof Unit) => UnitType === Warrior),
+        new Effect(() => true)
+      ),
+      new Attacker(
+        new Criterion((UnitType: typeof Unit) => UnitType === Horseman),
+        new Effect(() => false)
+      )
+    );
+
+    addUnit(Warrior, 0, 2, city);
+    expect(mayExplore(dependencies, warrior)).false;
+    expect(mayExplore(dependencies, horseman)).true;
   });
 
   // A rival's city, held by one Warrior, at `x`, 2, and what weighs the two up.

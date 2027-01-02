@@ -93,7 +93,7 @@ class WorkerTurn extends AIStrategy_1.default {
         if ((0, CitySite_1.judgesCitySites)(this.dependencies().ruleRegistry) &&
             ((_c = memory.unitPathData.get(unit)) === null || _c === void 0 ? void 0 : _c.end()) === memory.unitTargetData.get(unit)) {
             const from = unit.tile();
-            await (0, moveUnit_1.default)(this.dependencies(), player, memory, this.knowledge(), unit, { stopAtPathEnd: true });
+            await (0, moveUnit_1.default)(this.dependencies(), player, memory, this.knowledge(), unit, { stopAtPathEnd: true, stopIfBlocked: true });
             if (unit.destroyed() || !unit.active() || unit.tile() !== from) {
                 return true;
             }

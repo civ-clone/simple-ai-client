@@ -14,15 +14,12 @@ import Unit from '@civ-clone/core-unit/Unit';
 import WarStrain from '@civ-clone/base-leader-personality/Rules/Player/WarStrain';
 import { CITIES_TRIED, citiesInReach } from './standDown';
 import { isA } from '@civ-clone/core-unit/traits';
+import isAttacker from './isAttacker';
 import { overseasStateFor } from './overseas';
 import { sum } from '@civ-clone/base-leader-personality/lib/combine';
 
 const inOwnCity = (dependencies: Dependencies, unit: Unit): boolean =>
   dependencies.cityRegistry.getByTile(unit.tile())?.player() === unit.player();
-
-// A land unit that attacks better than it defends.
-const isAttacker = (unit: Unit): boolean =>
-  isA(unit, Land) && unit.attack().value() > unit.defence().value();
 
 // The tiles found this turn to have a way back to one of a player's cities, and those found to have none, for each kind of
 //  unit: one search answers for every unit shut in by the same rivals.
@@ -148,7 +145,7 @@ const hasPlace = (
         (!inOwnCity(dependencies, other) &&
           (other === unit || other.busy() === null))
       ) ||
-      !isAttacker(other)
+      !isAttacker(other, dependencies.ruleRegistry)
     ) {
       continue;
     }
@@ -182,7 +179,7 @@ export const takesTheField = (
 // Whether a unit may go exploring: any but an attacker there are enough out of already.
 export const mayExplore = (dependencies: Dependencies, unit: Unit): boolean =>
   mostOut(dependencies, unit.player()) === Infinity ||
-  !isAttacker(unit) ||
+  !isAttacker(unit, dependencies.ruleRegistry) ||
   takesTheField(dependencies, unit);
 
 // The fewest attackers a leader may have out for it to invade overseas: one or two gathered in port are hardly ever

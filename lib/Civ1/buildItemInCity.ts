@@ -47,6 +47,7 @@ import { Settlers } from '@civ-clone/civ1-unit/Units';
 import { TargetBoard } from '@civ-clone/base-strategy-ai/lib/Memory';
 import Tile from '@civ-clone/core-world/Tile';
 import civ1Knowledge from './knowledge';
+import isAttacker from '../Unit/isAttacker';
 import reachableLandToExplore, { continentOf } from '../City/explorers';
 import { civ1TerrainPolicy, settlingKeenness } from './terrain';
 import {
@@ -186,15 +187,7 @@ export const defaultProductionPolicy: ProductionPolicy = {
   },
 };
 
-// A unit built to attack rather than defend.
-export const isAttacker = (unit: Unit, ruleRegistry: RuleRegistry): boolean =>
-  isA(unit, Land) &&
-  isAttackerBy(
-    ruleRegistry,
-    unit.constructor as typeof Unit,
-    unit.attack().value(),
-    unit.defence().value()
-  );
+export { isAttacker };
 
 // A land unit that can fight and is out of the player's cities: exploring, or on its way to a target. Not a worker (one
 //  that `Terraforms`).

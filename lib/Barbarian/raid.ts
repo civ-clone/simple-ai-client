@@ -15,6 +15,7 @@ import {
 import Action from '@civ-clone/core-unit/Action';
 import City from '@civ-clone/core-city/City';
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
+import { isAttackerBy } from '@civ-clone/base-strategy-ai/Rules/Attacker';
 import { Diplomat } from '@civ-clone/library-unit/Units';
 import Gold from '@civ-clone/base-city-yield-gold/Gold';
 import Irrigation from '@civ-clone/base-tile-improvement-irrigation/Irrigation';
@@ -344,7 +345,12 @@ const holdCity = (
     (dependencies.unitRegistry
       .getByTile(tile)
       .filter((other: Unit): boolean => other !== unit).length > 0 &&
-      unit.defence().value() < unit.attack().value())
+      isAttackerBy(
+        dependencies.ruleRegistry,
+        unit.constructor as typeof Unit,
+        unit.attack().value(),
+        unit.defence().value()
+      ))
   ) {
     return false;
   }

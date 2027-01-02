@@ -1,3 +1,4 @@
+import Attacker from '@civ-clone/base-strategy-ai/Rules/Attacker';
 import BasePathFinder from '@civ-clone/simple-world-path/BasePathFinder';
 import {
   Carrier,
@@ -896,6 +897,14 @@ describe('overseas (civ-clone/web-renderer#211, #374)', (): void => {
           new Warrior(null, player, world.get(1, 1), game.rules)
         )
       ).null;
+    });
+
+    it('sends whatever the rule set says is for attacking', async (): Promise<void> => {
+      const { dependencies, game, memory, player, world } = await withEnemy(),
+        unit = new Warrior(null, player, world.get(1, 1), game.rules);
+
+      game.rules.register(new Attacker(new Effect(() => true)));
+      expect(planInvasion(dependencies, player, memory, unit)).not.null;
     });
   });
 
