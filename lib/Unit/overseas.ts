@@ -9,6 +9,7 @@
 //  again from the survey's board. A game loaded mid-voyage carries on, unloading on the first other landmass reached.
 import FoundsCities from '@civ-clone/base-unit-trait-founds-cities/FoundsCities';
 import { isA } from '@civ-clone/core-unit/traits';
+import isAttacker from './isAttacker';
 import { Embark } from '@civ-clone/library-unit/Actions';
 import { Land, NavalTransport } from '@civ-clone/library-unit/Types';
 import { isFerry, isFerryType } from './carriesUnits';
@@ -611,11 +612,9 @@ export const planGarrison = (
   );
 };
 
-// An attacker: a land unit with more attack than defence, not a worker.
-const isInvader = (unit: Unit): boolean =>
-  isA(unit, Land) &&
-  !isFounder(unit) &&
-  unit.attack().value() > unit.defence().value();
+// An attacker, not a worker.
+const isInvader = ({ ruleRegistry }: Dependencies, unit: Unit): boolean =>
+  !isFounder(unit) && isAttacker(unit, ruleRegistry);
 
 // The cities of `player`'s rival, one enemy at a time (`rivalOf`), on another landmass than `unit`'s. The cities are those
 //  `knownEnemyCities` gives, in its order.
@@ -694,7 +693,7 @@ export const planInvasion = (
   memory: Memory,
   unit: Unit
 ): Passenger | null => {
-  if (!isInvader(unit)) {
+  if (!isInvader(dependencies, unit)) {
     return null;
   }
 

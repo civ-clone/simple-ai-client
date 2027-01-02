@@ -21,6 +21,7 @@ import civ1MartialLawPolicy from '../lib/Civ1/martialLaw';
 import { createDependencies } from '@civ-clone/base-strategy-ai/lib/Dependencies';
 import { expect } from 'chai';
 import { martialLawUnitsWanted } from '../lib/City/defence';
+import { isGovernment } from '../lib/Government/terms';
 import unitSupport from '../lib/Civ1/unitSupport';
 
 // Civ2's numbers, as civ2-government registers them (`Rules/Government/terms`), for the governments used here.
@@ -130,6 +131,34 @@ const setUp = ({
     }),
   };
 };
+
+describe('a rule set with no governments (Civ IV’s)', (): void => {
+  const ungoverned = () => {
+    const setup = setUp({ units: 4 });
+
+    setup.dependencies.playerGovernmentRegistry.getByPlayer = () => {
+      throw new Error('no government');
+    };
+
+    return setup;
+  };
+
+  it('should charge no shields for units, and use none for martial law', (): void => {
+    const { city, dependencies } = ungoverned();
+
+    expect(unitSupport(dependencies, city)).equal(0);
+    expect(civ1MartialLawPolicy.limit(dependencies, city)).equal(0);
+  });
+
+  it('should tell a player with none from one with another, or a kind of it', (): void => {
+    class Absolute extends Monarchy {}
+
+    expect(isGovernment(null, Monarchy, Republic)).equal(false);
+    expect(isGovernment(Republic, Monarchy)).equal(false);
+    expect(isGovernment(Monarchy, Republic, Monarchy)).equal(true);
+    expect(isGovernment(Absolute, Monarchy)).equal(true);
+  });
+});
 
 describe('rule set terms (L24)', (): void => {
   describe('unit support', (): void => {

@@ -92,7 +92,11 @@ import WorkRate from '@civ-clone/core-unit/Rules/WorkRate';
 import YieldModifier from '@civ-clone/core-world/Rules/YieldModifier';
 import YieldRule from '@civ-clone/core-world/Rules/Yield';
 import { conversionOf } from '@civ-clone/base-unit-action-transform-terrain/lib/conversion';
-import { playerGovernmentTerm } from '../Government/terms';
+import {
+  governmentOf,
+  isGovernment,
+  playerGovernmentTerm,
+} from '../Government/terms';
 import LandCare from '@civ-clone/base-leader-personality/Rules/Player/LandCare';
 import Expansion from '@civ-clone/base-leader-personality/Rules/Player/Expansion';
 import { foundersAtHome, roomAtHome } from '../Player/roomAtHome';
@@ -565,7 +569,7 @@ const gainOn = (
   TerrainType: typeof Terrain,
   improvement: Improvement
 ): Gain => {
-  const government = dependencies.playerGovernmentRegistry.getByPlayer(player),
+  const GovernmentType = governmentOf(dependencies, player),
     // Where the rule set numbers its governments (base-government-terms), a government with no tile penalty gets the
     //  `advanced` column, and one with a trade bonus the `republic` one: Civ2's Fundamentalism has no penalty.
     penalty = playerGovernmentTerm(dependencies, player, 'tilePenalty'),
@@ -573,9 +577,17 @@ const gainOn = (
     advanced =
       penalty !== undefined
         ? penalty === null
-        : government.is(Monarchy, Communism, Republic, Democracy),
+        : isGovernment(
+            GovernmentType,
+            Monarchy,
+            Communism,
+            Republic,
+            Democracy
+          ),
     republic =
-      bonus !== undefined ? bonus > 0 : government.is(Republic, Democracy),
+      bonus !== undefined
+        ? bonus > 0
+        : isGovernment(GovernmentType, Republic, Democracy),
     row = gains.find(
       ([rowImprovement, RowTerrain]): boolean =>
         rowImprovement === improvement && isA(TerrainType, RowTerrain)

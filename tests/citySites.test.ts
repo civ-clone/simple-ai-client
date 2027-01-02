@@ -9,11 +9,14 @@ import { Despotism } from '@civ-clone/civ1-government/Governments';
 import Effect from '@civ-clone/core-rule/Effect';
 import Player from '@civ-clone/core-player/Player';
 import { Road } from '@civ-clone/civ1-world/TileImprovements';
-import { Roman } from '@civ-clone/civ1-civilization/Civilizations';
-import { Settlers } from '@civ-clone/civ1-unit/Units';
+import { English, Roman } from '@civ-clone/civ1-civilization/Civilizations';
+import { Settlers, Warrior } from '@civ-clone/civ1-unit/Units';
 import LandCare from '@civ-clone/base-leader-personality/Rules/Player/LandCare';
 import TerrainWorkersWanted from '@civ-clone/base-strategy-ai/Rules/TerrainWorkersWanted';
+import { Movement } from '@civ-clone/core-unit/Yields';
 import Tile from '@civ-clone/core-world/Tile';
+import Unit from '@civ-clone/core-unit/Unit';
+import Yield from '@civ-clone/core-unit/Rules/Yield';
 import {
   AVOID_TURNS,
   BOXED_IN_AFTER,
@@ -131,6 +134,54 @@ describe('city sites a rule set judges (CitySite)', (): void => {
     expect(
       await founded(await setUp({ '2,2': roomy(9), '3,2': roomy(10) }), 2, 2, 2)
     ).deep.equal(['3,2']);
+  });
+
+  it('should found a city with a move left when they get there, and not wander off', async (): Promise<void> => {
+    // Civ IV's have two, and a site an odd number of tiles away is reached with one of them to spare.
+    for (const [x, turns] of [
+      [5, 2],
+      [6, 3],
+      [7, 3],
+    ]) {
+      const setup = await setUp({ [`${x},2`]: roomy(9) });
+
+      setup.game.rules.register(
+        new Yield(
+          new Criterion(
+            (unit: Unit, unitYield): boolean =>
+              unit instanceof Settlers && unitYield instanceof Movement
+          ),
+          new Effect((unit: Unit, unitYield): void => unitYield.add(1))
+        )
+      );
+
+      expect(await founded(setup, 2, 2, turns)).deep.equal([`${x},2`]);
+    }
+  });
+
+  it('should give up for the turn with the only way there taken, however far they could go', async (): Promise<void> => {
+    // A strip of land a tile wide.
+    const setup = await setUp(
+        { '6,2': roomy(9) },
+        '12O'.repeat(2) + '12G' + '12O'.repeat(2)
+      ),
+      { game, world } = setup,
+      rival = new Player(game.rules);
+
+    rival.setCivilization(new English());
+    game.players.register(rival);
+    game.units.register(new Warrior(null, rival, world.get(4, 2), game.rules));
+    game.rules.register(
+      new Yield(
+        new Criterion(
+          (unit: Unit, unitYield): boolean =>
+            unit instanceof Settlers && unitYield instanceof Movement
+        ),
+        new Effect((unit: Unit, unitYield): void => unitYield.add(5))
+      )
+    );
+
+    expect(await founded(setup, 2, 2, 3)).deep.equal([]);
   });
 
   it('should take a crowded site only with no other to reach', async (): Promise<void> => {

@@ -35,6 +35,8 @@ import {
   Library,
 } from '@civ-clone/civ1-city-improvement/CityImprovements';
 import buildItemInCity, {
+  chooseUnit,
+  isAttacker,
   ProductionPolicy,
   defaultProductionPolicy,
   rankImprovements,
@@ -65,6 +67,10 @@ import TerrainWorkersWanted from '@civ-clone/base-strategy-ai/Rules/TerrainWorke
 import { hasTrait } from '@civ-clone/core-unit/traits';
 import { UnitTraits, unitTraits } from '@civ-clone/core-unit/Rules/UnitTraits';
 import SettlersFirst from '@civ-clone/base-strategy-ai/Rules/SettlersFirst';
+import Attacker from '@civ-clone/base-strategy-ai/Rules/Attacker';
+import { Attack, Defence } from '@civ-clone/core-unit/Yields';
+import ExplorersWanted from '@civ-clone/base-strategy-ai/Rules/ExplorersWanted';
+import UnitWorth from '@civ-clone/base-strategy-ai/Rules/UnitWorth';
 import UnitsWanted from '@civ-clone/base-strategy-ai/Rules/UnitsWanted';
 import BuildPriority from '@civ-clone/core-city-build/Rules/BuildPriority';
 import BuildWeight from '@civ-clone/base-leader-personality/Rules/Player/BuildWeight';
@@ -357,7 +363,66 @@ describe('buildItemInCity', (): void => {
     });
   });
 
+  describe('what a unit is for, and worth', (): void => {
+    it('should know what attacks by what the rule set says it’s for, with one strength for both', async (): Promise<void> => {
+      const { game, player, world } = await setUp(),
+        warrior = new Warrior(null, player, world.get(2, 2), game.rules);
+
+      // 1 to attack and 1 to defend, as the test's rules have it.
+      expect(warrior.attack().value()).equal(warrior.defence().value());
+      expect(isAttacker(warrior, game.rules)).false;
+
+      game.rules.register(
+        new Attacker(
+          new Criterion((UnitType): boolean => UnitType === Warrior),
+          new Effect((): boolean => true)
+        )
+      );
+      expect(isAttacker(warrior, game.rules)).true;
+    });
+
+    it('should choose by what the rule set makes of a unit’s strength', async (): Promise<void> => {
+      const { city, dependencies, game } = await setUp({ shields: 10 }),
+        offers = [Warrior, Trireme].map(
+          (item) =>
+            ({
+              item: () => item,
+              cost: () => ({ value: () => (item === Trireme ? 40 : 10) }),
+            } as any)
+        ),
+        chosen = () => chooseUnit(dependencies, city, offers, Attack);
+
+      expect(chosen()).equal(Warrior);
+
+      game.rules.register(
+        new UnitWorth(
+          new Criterion(
+            (_, UnitType, YieldType): boolean =>
+              UnitType === Trireme && YieldType === Attack
+          ),
+          new Effect((): number => 9)
+        )
+      );
+
+      expect(chosen()).equal(Trireme);
+      expect(chooseUnit(dependencies, city, offers, Defence)).equal(Warrior);
+    });
+  });
+
   describe('explorers (civ-clone/web-renderer#229)', (): void => {
+    it('should want no more than the rule set does', async (): Promise<void> => {
+      const setup = await setUp({ shields: 2 });
+
+      setup.targets.landTilesToExplore.push(setup.world.get(3, 0));
+      unitsOut(setup, 1);
+      expect(setup.choose()).equal(Warrior);
+
+      setup.game.rules.register(
+        new ExplorersWanted(new Effect((): number => 1))
+      );
+      expect(isUnit(setup.choose())).false;
+    });
+
     it('should build an explorer for land a unit from the city could reach', async (): Promise<void> => {
       const setup = await setUp({ shields: 2 });
 
@@ -501,7 +566,10 @@ describe('buildItemInCity', (): void => {
     // Land at x 0-4 and sea at x 5-9, unexplored beyond x 7: a second city on the coast at (4, 2), with a fortified
     //  Warrior of its own and 20 of a Trireme's 40 shields stored, so that it can finish one within 20 turns even at 1
     //  net shield.
-    const shipFor = async (shields: number): Promise<unknown> => {
+    const shipFor = async (
+      shields: number,
+      worksTheSea: boolean = false
+    ): Promise<unknown> => {
       const setup = await setUp({ map: '5G5O'.repeat(5) }),
         { dependencies, game, player, targets, world } = setup,
         city = setup.addCity(4, 2);
@@ -515,6 +583,10 @@ describe('buildItemInCity', (): void => {
       game.cityBuilds.getByCity(city).add(new Yield(20));
       targets.seaTilesToExplore.push(world.get(7, 2));
 
+      if (worksTheSea) {
+        game.rules.register(...unitTraits('test', Trireme, Terraforms));
+      }
+
       return explorerShipFor(
         dependencies,
         player,
@@ -526,6 +598,10 @@ describe('buildItemInCity', (): void => {
 
     it('should start a ship to explore with in a city with shields to spare for it', async (): Promise<void> => {
       expect(await shipFor(2)).equal(Trireme);
+    });
+
+    it('should not send a boat that works the sea, as Civ IV’s Work Boats do', async (): Promise<void> => {
+      expect(await shipFor(2, true)).null;
     });
 
     it('should not start a ship to explore with that would leave the city no shields to spare', async (): Promise<void> => {

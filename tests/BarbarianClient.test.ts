@@ -23,6 +23,7 @@ import {
 } from '../lib/Barbarian/raid';
 import FillGenerator from '@civ-clone/core-world/tests/lib/FillGenerator';
 import { Move } from '@civ-clone/library-unit/Actions';
+import UnitRegistry from '@civ-clone/core-unit/UnitRegistry';
 import World from '@civ-clone/core-world/World';
 import BarbarianClient, { createBarbarianStrategies } from '../BarbarianClient';
 import BuildItem from '@civ-clone/core-city-build/BuildItem';
@@ -52,7 +53,10 @@ import Unit from '@civ-clone/core-unit/Unit';
 describe('BarbarianClient', (): void => {
   it('plays with the barbarian strategies only, in its own registry', (): void => {
     const rules = new RuleRegistry(),
-      dependencies = dependenciesFor({ rules } as any),
+      dependencies = dependenciesFor({
+        rules,
+        units: new UnitRegistry(),
+      } as any),
       client = new BarbarianClient(new Player(rules), dependencies);
 
     expect(
@@ -72,7 +76,10 @@ describe('BuildRaiders', (): void => {
 
   rules.register(...unitYields(undefined, rules));
 
-  const dependencies = dependenciesFor({ rules } as any),
+  const dependencies = dependenciesFor({
+      rules,
+      units: new UnitRegistry(),
+    } as any),
     strategy = new BuildRaiders(dependencies),
     item = (Item: unknown, cost: number): BuildItem =>
       ({
@@ -135,7 +142,10 @@ describe('a stranded leader', (): void => {
 describe('what the raiders ask the rule set', (): void => {
   it("takes the group's Diplomat as its leader, unless the rule set says who leads", async (): Promise<void> => {
     const rules = new RuleRegistry(),
-      dependencies = dependenciesFor({ rules } as any),
+      dependencies = dependenciesFor({
+        rules,
+        units: new UnitRegistry(),
+      } as any),
       world = await generateWorld(undefined, rules),
       player = new Player(rules),
       diplomat = new Diplomat(null, player, world.get(0, 0), rules),
@@ -157,7 +167,10 @@ describe('what the raiders ask the rule set', (): void => {
 
   it('leaves the map within 2 of 50 rows of the top or bottom, unless the rule set says where', async (): Promise<void> => {
     const rules = new RuleRegistry(),
-      dependencies = dependenciesFor({ rules } as any),
+      dependencies = dependenciesFor({
+        rules,
+        units: new UnitRegistry(),
+      } as any),
       // 100 rows: 2 of 50 is 4.
       world = await generateWorld(generateGenerator(100, 4, Terrain), rules),
       at = (y: number): Tile => world.get(0, y);

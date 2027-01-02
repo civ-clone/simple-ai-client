@@ -331,7 +331,8 @@ export const civ1ConquestPolicy: ConquestPolicy = {
 
   marchTurns: MARCH_TURNS,
 
-  isAttacker: (dependencies, unit) => isAttacker(unit),
+  isAttacker: (dependencies, unit) =>
+    isAttacker(unit, dependencies.ruleRegistry),
 
   // From one of the player's cities that keeps the defenders it wants without it, and isn't using it for martial law.
   mayLeave: (dependencies, knowledge, unit) => {
@@ -361,7 +362,9 @@ export const civ1ConquestPolicy: ConquestPolicy = {
         .getByTile(muster.tile())
         .filter(
           (unit: Unit): boolean =>
-            unit.player() === player && isAttacker(unit) && unit.busy() === null
+            unit.player() === player &&
+            isAttacker(unit, dependencies.ruleRegistry) &&
+            unit.busy() === null
         ),
       { attack } = militaryStrength(attackers, dependencies.ruleRegistry),
       { defence } = militaryStrength(

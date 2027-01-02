@@ -9,7 +9,11 @@ import City from '@civ-clone/core-city/City';
 import Dependencies from '@civ-clone/base-strategy-ai/lib/Dependencies';
 import NonCombatant from '@civ-clone/base-unit-trait-non-combatant/NonCombatant';
 import Unit from '@civ-clone/core-unit/Unit';
-import { cityGovernmentTerm } from '../Government/terms';
+import {
+  cityGovernmentTerm,
+  governmentOf,
+  isGovernment,
+} from '../Government/terms';
 import { hasTrait } from '@civ-clone/core-unit/traits';
 import { supported } from '@civ-clone/civ1-city/Rules/City/cost';
 
@@ -36,11 +40,14 @@ export const unitSupport = (
       : 0;
   }
 
-  if (
-    !dependencies.playerGovernmentRegistry
-      .getByPlayer(city.player())
-      .is(Anarchy, Despotism)
-  ) {
+  const GovernmentType = governmentOf(dependencies, city.player());
+
+  // Under a rule set with no governments (Civ4's civics), what a unit costs is its own to say, and never shields.
+  if (GovernmentType === null) {
+    return 0;
+  }
+
+  if (!isGovernment(GovernmentType, Anarchy, Despotism)) {
     return 1;
   }
 
