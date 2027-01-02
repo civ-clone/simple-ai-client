@@ -1308,8 +1308,7 @@ describe('SimpleAIClient', (): void => {
     currentPlayerRegistry.unregister(player);
     playerRegistry.unregister(player);
     unitRegistry.unregister(...unitRegistry.getByPlayer(player));
-    // Over a thousand units take a while on a busy machine.
-  }).timeout(20000);
+  });
 
   it("should keep moving its other units when one unit's move throws", async (): Promise<void> => {
     const [client] = await createClients(),
